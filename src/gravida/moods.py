@@ -10,8 +10,8 @@ from gravida.ids import fnv64, text_key
 
 TYPES = ('human', 'vampire', 'werewolf', 'mermaid', 'witch', 'alien', 'fairy')
 MOODS = tuple('{}_{}'.format(who, side) for who in TYPES for side in ('care', 'harm')) + (
-    'near_loss', 'near_labor', 'overdue')
-PASSING = ('grief', 'chest', 'hips')  # these fade by themselves
+    'near_loss', 'near_labor', 'overdue', 'tight', 'tight_strong')
+PASSING = ('grief', 'chest', 'hips', 'kicks', 'kicks_strong', 'kicks_weak', 'kicks_many')  # these fade by themselves
 _reasons = {}  # (Sim id, mood): what it says it comes from
 
 

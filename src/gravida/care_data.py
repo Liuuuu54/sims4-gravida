@@ -91,18 +91,33 @@ NOT_MEAT = ('veg', 'tofu', 'faux', 'meatless', 'substitute', 'mealworm', 'mushro
 NOT_DAIRY = ('lactosefree', 'vegan', 'soy', 'sorbet', 'cowplant', 'breast', 'marinara')
 DAIRY_HOURS = 24
 
-# Where she is also counts: 'sunlight', 'night sky', 'full moon' and 'water'
-# come from the game's world instead of from buffs.
+# Where she is also counts: 'sunlight', 'night sky', 'water' and the phase of the
+# moon come from the game's world instead of from buffs.
+
+# Each type of baby has moon phases of its own. The game itself has most of them
+# react to the full moon, and leaves out aliens.
+MOONS = {
+    'ALIEN': ('new moon',),  # no moonlight, so the stars are at their clearest
+    'WITCH': ('waxing crescent',),  # power begins to gather
+    'FAIRY': ('first quarter', 'third quarter'),  # the two the game's fairies lack
+    'HUMAN': ('waxing gibbous',),  # nearly full and rounder every night
+    'WEREWOLF': ('full moon',),
+    'MERMAID': ('waning gibbous',),  # the highest tides come just after the full moon
+    'VAMPIRE': ('waning crescent',),  # the last of the light fades
+}
+MOON_CARE, HUMAN_MOON_CARE = 0.10, 0.05  # while she is outside at night
 
 # Each occult baby's own needs. They replace the numbers above for that baby
-# only, so twins can want different things from the same mother.
+# only, so twins can want different things from the same mother. 'HUMAN' is only for
+# babies without an occult type.
 OCCULTS = {
+    'HUMAN': {},
     'VAMPIRE': {
         'plasma': 0.12, 'night sky': 0.05, 'good meal': 0.03,
         'sunlight': -0.15, 'garlic': -0.20, 'heat': -0.20,
     },
     'WEREWOLF': {
-        'meat': 0.10, 'full moon': 0.10, 'light exercise': 0.08, 'strenuous exercise': 0.04,
+        'meat': 0.10, 'light exercise': 0.08, 'strenuous exercise': 0.04,
         'wolfsbane': -0.25, 'hungry': -0.15, 'starving': -0.35,
     },
     'MERMAID': {
@@ -122,4 +137,6 @@ OCCULTS = {
         'filth': -0.20, 'toxins': -0.25,
     },
 }
-
+for _occult, _phases in MOONS.items():
+    OCCULTS[_occult].update(dict.fromkeys(
+        _phases, HUMAN_MOON_CARE if _occult == 'HUMAN' else MOON_CARE))

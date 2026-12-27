@@ -92,6 +92,7 @@ class Ledger:
         self.fetuses = list(fetuses)
         # How far they are past the game's own pregnancy, once labor is held back.
         self.overdue = None
+        self.tight = 0  # practice contractions, 0 to 3; not saved, they last hours
 
     @property
     def living(self):

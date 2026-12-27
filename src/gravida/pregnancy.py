@@ -12,7 +12,6 @@ import services
 import sims4.log
 from interactions.base.super_interaction import SuperInteraction
 from interactions.utils.pregnancy_interactions import DeliverBabySuperInteraction
-from lunar_cycle.lunar_cycle_enums import LunarPhaseType
 from objects.components.types import CONSUMABLE_COMPONENT
 from sims.occult.occult_enums import OccultType
 from sims.occult.occult_tracker import OccultTracker
@@ -25,7 +24,7 @@ from sims4.math import MAX_UINT32
 from sims4.resources import Types
 from terrain import get_water_depth
 
-from gravida import moods, settings
+from gravida import gestures, moods, settings
 from gravida.birth import (early_labor_chance, holds_labor, is_stillborn, loss_chance,
                            nears_early_labor, nears_loss, outcome)
 from gravida.care import change, conditions, felt, kinds_of_food
@@ -34,6 +33,8 @@ from gravida.hooks import replace, run_after
 from gravida.ledger import MAX_BELLY, Ledger
 from gravida.marks import birth_trait
 from gravida.milk import is_nursing
+from gravida.sensations import (contraction, contraction_harm, contraction_mood, moon_stirs,
+                                movement, movement_chance, strain)
 
 logger = sims4.log.Logger('Gravida')
 LABOR_BEGINS, LABOR = 0.97, 0.975  # of the game's pregnancy
@@ -315,6 +316,12 @@ def dairy_meals(sim_info):
     return sum('dairy' in kinds for kinds in _meals_since(sim_info, DAIRY_HOURS))
 
 
+def _moon():
+    """Tonight's phase, such as 'new moon'."""
+    phase = services.lunar_cycle_service().current_phase
+    return getattr(phase, 'name', '').lower().replace('_', ' ')
+
+
 def _places(sim_info):
     """What the world around her offers."""
     sim, clock = sim_info.get_sim_instance(), services.time_service()
@@ -324,8 +331,7 @@ def _places(sim_info):
         yield 'sunlight'
     if sim.is_outside and not clock.is_day_time():
         yield 'night sky'
-        if services.lunar_cycle_service().current_phase == LunarPhaseType.FULL_MOON:
-            yield 'full moon'
+        yield _moon()
     # Wading is enough, and pools do not count as depth.
     position, level = sim.position, sim.location.level
     if (get_water_depth(position.x, position.z, level) > 0
@@ -360,6 +366,7 @@ def update_care(sim_info):
             return
         if not risk_early_labor(sim_info, early_labor_chance(ledger, age - before)):
             _hold_labor(sim_info, ledger, age, age - before)
+            _sensations(sim_info, ledger, found, age, age - before)
     in_labor = ledger.in_labor or gestational_age(sim_info) >= LABOR_BEGINS
     moods.show(sim_info, {} if in_labor else _moods(ledger, found))
 
@@ -379,16 +386,55 @@ def _care_and_loss(sim_info, ledger, found, step):
         moods.feel(sim_info, 'grief')
 
 
+def _sensations(sim_info, ledger, found, age, step):
+    """Practice contractions, or the babies moving."""
+    # Signs of early labor do not stop with rest, so the two never mix.
+    if age >= LABOR_BEGINS or _shows_early_labor(ledger):
+        ledger.tight = 0
+        return
+    before = ledger.tight
+    ledger.tight = contraction(before, age, found, step, random.random())
+    for fetus in ledger.living:
+        fetus.care(contraction_harm(ledger.tight, age, step))
+    if 'sleep' in found:
+        return
+    if ledger.tight:
+        gestures.play(sim_info, ledger.tight)
+    elif before:
+        gestures.play(sim_info, 'relief')
+    else:
+        _feel_movement(sim_info, ledger, step)
+
+
+def _feel_movement(sim_info, ledger, step):
+    phase = _moon()
+    is_night = not services.time_service().is_day_time()
+    moving = [f for f in ledger.living if random.random() < movement_chance(
+        f, step, occult_names(f), is_night, phase)]
+    name = movement(moving)
+    if name is not None:
+        moon = is_night and any(moon_stirs(occult_names(f), phase) for f in moving)
+        moods.feel(sim_info, name, 'moon' if moon else 'quiet night' if is_night else 'movement')
+        gestures.play(sim_info, 'movement')
+
+
+def _shows_early_labor(ledger):
+    return settings.get('premature_births') and nears_early_labor(ledger)
+
+
 def _moods(ledger, found):
     """Her feelings about what she does now, and at most one warning, with their reasons."""
     names = {'{}_{}'.format(*pair): kind for pair, kind in
              felt(found, [occult_names(f) for f in ledger.living]).items()}
     if settings.get('pregnancy_loss') and any(map(nears_loss, ledger.living)):
         names['near_loss'] = 'near_loss'
-    elif settings.get('premature_births') and nears_early_labor(ledger):
+    elif _shows_early_labor(ledger):
         names['near_labor'] = 'near_labor'
     elif ledger.overdue:
         names['overdue'] = 'overdue'
+    tight = contraction_mood(ledger.tight)
+    if tight is not None:
+        names[tight] = strain(found) or 'tight'
     return names
 
 

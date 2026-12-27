@@ -35,7 +35,7 @@ def felt(found, babies):
     best = {}
     for occults in babies:
         rates = {kind: (rate, 'human') for kind, rate in RATES.items()}
-        for occult in occults:
+        for occult in occults or ('HUMAN',):
             rates.update((kind, (rate, occult.lower()))
                          for kind, rate in OCCULTS.get(occult, {}).items())
         for kind in found:
@@ -53,7 +53,7 @@ def change(found, step, occults=()):
     occults names the types the baby inherits, none for a human one.
     """
     rates = dict(RATES)
-    for occult in occults:
+    for occult in occults or ('HUMAN',):
         rates.update(OCCULTS.get(occult, {}))
     amounts = [rates.get(kind, 0) for kind in found]
     help_ = min(sum(a for a in amounts if a > 0), MOST_HELP)

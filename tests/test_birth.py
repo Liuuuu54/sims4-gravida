@@ -148,8 +148,9 @@ class TextTests(unittest.TestCase):
         moods = {n for n in TEXTS if not n.startswith('from_')}
         self.assertEqual(moods, {n + end for n in names for end in ('', '_text')})
         kinds = set(RATES).union(*OCCULTS.values())
-        self.assertEqual(set(REASONS), kinds | set(found['PASSING']) | {
-            'near_loss', 'near_labor', 'overdue', 'dairy', 'nursing'})
+        self.assertEqual(set(REASONS), kinds | {
+            'grief', 'chest', 'hips', 'near_loss', 'near_labor', 'overdue', 'dairy', 'nursing',
+            'tight', 'movement', 'quiet night', 'moon'})
 
     def test_the_official_name_of_fairies(self):
         self.assertNotIn('精靈', ''.join(chinese for _, chinese in TEXTS.values()))

@@ -251,6 +251,113 @@ def _mixer(key, output, _connection):
     return True
 
 
+def _clip(name, output, _connection):
+    """Play one animation clip that has its own test state machine."""
+    from gravida.ids import fnv64
+    animations = services.get_instance_manager(sims4.resources.Types.ANIMATION)
+    element = animations.get(11325)  # Buff_Pregnant_Idle, which the mixer plays
+    element.asm_key = sims4.resources.Key(0x02D5DF13, fnv64('gravida_test_' + name), 0)
+    element.begin_states = ('inspectStomach',)
+    return _mixer(13482, output, _connection)
+
+
+def _swap(mixer, element, machine, state, output, _connection):
+    """Play a mixer after pointing an animation at another state machine (0 leaves it)."""
+    from sims4.resources import Types
+    found = services.get_instance_manager(Types.ANIMATION).get(element)
+    kind = services.get_instance_manager(Types.INTERACTION).get(mixer)
+    lines = ['mixer {} outcome {}'.format(kind, vars(kind.outcome) if kind else None)]
+    if found is not None:
+        if machine:
+            found.asm_key = sims4.resources.Key(0x02D5DF13, machine, 0)
+            found.begin_states = (state,)
+        lines.append('animation {} asm {} begin {} end {}'.format(
+            found, found.asm_key, found.begin_states, found.end_states))
+    else:
+        lines.append('no animation')
+    _log(lines, output)
+    return _mixer(mixer, output, _connection)
+
+
+def _gesture(feeling, output, _connection):
+    """Play what the mod would play for a feeling: movement, 1, 2, 3 or relief."""
+    from gravida import gestures
+    sim_info = _active_sim_info(_connection)
+    sim = sim_info.get_sim_instance()
+    feeling = int(feeling) if feeling.isdigit() else feeling
+    lines = ['posture {} {} seen as {}'.format(
+        sim.posture.posture_type.__name__, sim.posture.name, gestures._posture(sim))]
+    lines.append('running {}'.format([type(i).__name__ for i in sim.si_state]))
+    lines.append('queued {}'.format(
+        [(type(i).__name__, i.is_super, i.visible) for i in sim.queue]))
+    lines.append('{} played {}'.format(feeling, gestures._play(sim_info, feeling)))
+    return _log(lines, output)
+
+
+def _hour(kinds, tight, luck, output, _connection):
+    """Live one hour under some kinds, from a strength of contractions, with this luck."""
+    from unittest import mock
+    from gravida import moods, pregnancy
+    sim_info = _active_sim_info(_connection)
+    ledger = pregnancy.get_ledger(sim_info)
+    pregnancy.update_care(sim_info)
+    ledger.tight = tight
+    commodity = sim_info.pregnancy_tracker.PREGNANCY_COMMODITY_MAP.get(sim_info.species)
+    stat = sim_info.get_tracker(commodity).get_statistic(commodity)
+    stat.set_value(stat.get_value() + stat.max_value / 72)
+    kinds = set(kinds.replace('_', ' ').split(','))
+    with mock.patch.object(pregnancy, 'care_conditions', lambda _: kinds), \
+            mock.patch.object(pregnancy, 'early_labor_chance', lambda *_: -1), \
+            mock.patch.object(pregnancy.random, 'random', lambda: luck):
+        pregnancy.update_care(sim_info)
+    active = [n for n in moods.MOODS + moods.PASSING if moods.mood_buff(n) is not None
+              and sim_info.has_buff(moods.mood_buff(n))]
+    missing = [n for n in moods.MOODS + moods.PASSING if moods.mood_buff(n) is None]
+    return _log(['moon {!r}, real {}'.format(pregnancy._moon(), sorted(
+        pregnancy.care_conditions(sim_info))), 'tight {}'.format(ledger.tight),
+        'moods {} missing {}'.format(active, missing)], output)
+
+
+def _alone(output, _connection):
+    """Send everyone but the active Sim away, so nobody gets in the picture."""
+    for info in _household_sims(_connection):
+        if info is not _active_sim_info(_connection):
+            info.get_sim_instance().destroy(cause='gravida clip test')
+    return True
+
+
+def _moon(phase, output, _connection):
+    """Set the moon: 0 is new, 4 is full."""
+    from lunar_cycle.lunar_cycle_enums import LunarPhaseType
+    service = services.lunar_cycle_service()
+    service.set_phase(LunarPhaseType(phase))
+    output('Gravida: {!r}'.format(service.current_phase))
+    return True
+
+
+def _sit(output, _connection):
+    """Put a dining chair beside the active Sim and send her to sit on it."""
+    from interactions.aop import AffordanceObjectPair
+    from interactions.context import InteractionContext
+    from interactions.priority import Priority
+    from objects.system import create_object
+    sim = _active_sim_info(_connection).get_sim_instance()
+    chair = create_object(1536)
+    spot = sim.position + sims4.math.Vector3(1.5, 0, 0)
+    chair.location = sims4.math.Location(
+        sims4.math.Transform(spot, sim.orientation), sim.routing_surface)
+    context = InteractionContext(sim, InteractionContext.SOURCE_PIE_MENU, Priority.High)
+    lines = []
+    for affordance in chair.super_affordances():
+        if 'sit' in affordance.__name__.lower():
+            result = AffordanceObjectPair(
+                affordance, chair, affordance, None).test_and_execute(context)
+            lines.append('{} {}'.format(affordance.__name__, result))
+            if result:
+                break
+    return _log(lines or ['nothing to sit on'], output)
+
+
 def _parts(output, _connection):
     """List what the active Sim's body is made of."""
     info = _active_sim_info(_connection)
@@ -905,6 +1012,42 @@ def gravida_dress(_connection=None):
 @sims4.commands.Command('gravida.mixer', command_type=_LIVE)
 def gravida_mixer(key: int = 13482, _connection=None):
     return _run('gravida.mixer', _mixer, _connection, key)
+
+
+@sims4.commands.Command('gravida.clip', command_type=_LIVE)
+def gravida_clip(name: str = '', _connection=None):
+    return _run('gravida.clip', _clip, _connection, name)
+
+
+@sims4.commands.Command('gravida.swap', command_type=_LIVE)
+def gravida_swap(mixer: int = 0, element: int = 0, machine: int = 0,
+                 state: str = 'PregnancyBuff', _connection=None):
+    return _run('gravida.swap', _swap, _connection, mixer, element, machine, state)
+
+
+@sims4.commands.Command('gravida.gesture', command_type=_LIVE)
+def gravida_gesture(feeling: str = 'movement', _connection=None):
+    return _run('gravida.gesture', _gesture, _connection, feeling)
+
+
+@sims4.commands.Command('gravida.hour', command_type=_LIVE)
+def gravida_hour(kinds: str = 'none', tight: int = 0, luck: float = 0.0, _connection=None):
+    return _run('gravida.hour', _hour, _connection, kinds, tight, luck)
+
+
+@sims4.commands.Command('gravida.alone', command_type=_LIVE)
+def gravida_alone(_connection=None):
+    return _run('gravida.alone', _alone, _connection)
+
+
+@sims4.commands.Command('gravida.moon', command_type=_LIVE)
+def gravida_moon(phase: int = 0, _connection=None):
+    return _run('gravida.moon', _moon, _connection, phase)
+
+
+@sims4.commands.Command('gravida.sit', command_type=_LIVE)
+def gravida_sit(_connection=None):
+    return _run('gravida.sit', _sit, _connection)
 
 
 @sims4.commands.Command('gravida.parts', command_type=_LIVE)

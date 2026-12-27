@@ -5,11 +5,11 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from gravida.care import change, conditions, kinds_of_food, felt
-from gravida.care_data import BUFFS, FOODS, OCCULTS, RATES
+from gravida.care_data import BUFFS, FOODS, MOONS, OCCULTS, RATES
 from gravida.ledger import Fetus
 
 HOUR = 1 / 72
-PLACES = {'sunlight', 'night sky', 'full moon', 'water'}
+PLACES = {'sunlight', 'night sky', 'water'}.union(*MOONS.values())
 
 
 def live(found, hours, occults=(), **fetus):
@@ -23,6 +23,19 @@ class CareTests(unittest.TestCase):
     def test_every_kind_is_used_and_can_happen(self):
         rated = set(RATES).union(*OCCULTS.values())
         self.assertEqual(set(BUFFS) | set(FOODS) - {'dairy'} | PLACES, rated)
+
+    def test_every_type_has_a_moon_of_its_own(self):
+        phases = [phase for phases in MOONS.values() for phase in phases]
+        self.assertEqual(set(MOONS), set(OCCULTS))
+        self.assertEqual((len(phases), len(set(phases))), (8, 8))
+        self.assertGreater(change({'new moon'}, HOUR, ['ALIEN']), 0)
+        self.assertEqual(change({'full moon'}, HOUR, ['ALIEN']), 0)
+
+    def test_the_human_moon_is_weaker_and_only_for_humans(self):
+        human = change({'waxing gibbous'}, HOUR)
+        self.assertTrue(0 < human < change({'full moon'}, HOUR, ['WEREWOLF']))
+        self.assertEqual(change({'waxing gibbous'}, HOUR, ['WEREWOLF']), 0)
+        self.assertEqual(felt({'waxing gibbous'}, [[]]), {('human', 'care'): 'waxing gibbous'})
 
     def test_buffs_are_recognised(self):
         self.assertEqual(conditions(['Buff_Object_Drink_Bartending_2_Foodie', 'x']), {'drinking'})
@@ -61,8 +74,10 @@ class CareTests(unittest.TestCase):
                            live({'drinking'}, 24, resilience=1.4))
 
     def test_every_occult_has_its_own_care_and_harm(self):
-        self.assertEqual(set(OCCULTS), {'ALIEN', 'VAMPIRE', 'MERMAID', 'WITCH', 'WEREWOLF', 'FAIRY'})
+        self.assertEqual(set(OCCULTS) - {'HUMAN'}, {'ALIEN', 'VAMPIRE', 'MERMAID', 'WITCH', 'WEREWOLF', 'FAIRY'})
         for occult, rates in OCCULTS.items():
+            if occult == 'HUMAN':
+                continue
             own = {kind for kind in rates if kind not in RATES}
             self.assertTrue([k for k in own if rates[k] > 0], occult)
             self.assertTrue([k for k in rates if rates[k] < RATES.get(k, 0)], occult)

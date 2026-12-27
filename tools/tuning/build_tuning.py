@@ -1,17 +1,22 @@
-"""Build Gravida_Tuning.package: the birth traits, the moods and their texts.
+"""Build Gravida_Tuning.package: birth traits, moods, gestures and their texts.
 
-Trait and mood data for the game's interface is patched from the player's own game, so
+Trait and mood data for the game's interface, and the state machines that play
+its animations, are patched from the player's own game, so
 the repository contains none of it.
 """
 import argparse
+import glob
 import os
+import re
 import struct
 import sys
+import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, '..', 'morph'), os.path.join(HERE, '..', '..', 'src')]
 
-from formats import find_resource  # noqa: E402
+from formats import find_resource, package_entries, read_entry  # noqa: E402
+from gravida.gesture_data import GESTURES  # noqa: E402
 from gravida.ids import fnv32, fnv64, text_key  # noqa: E402
 from texts import TEXTS  # noqa: E402
 from writer import write_package  # noqa: E402
@@ -40,7 +45,7 @@ MODEL_ICON = 0x34B3E09D395F723E
 CONFIDENT, HAPPY, SAD, TENSE, UNCOMFORTABLE = 14634, 14640, 14643, 14645, 14646
 PREGNANT, WORRIED, LABOR = 0x3DA968BB826B9623, 0x8CFA2E8A2A2D5695, 0xEC5FD7C8226B6CC4
 MOURNING = 0x7F958BD987BDF6C0
-GRIEF_MINUTES, BODY_MINUTES = 2 * 24 * 60, 4 * 60
+GRIEF_MINUTES, BODY_MINUTES, KICK_MINUTES = 2 * 24 * 60, 4 * 60, 90
 # name: (mood, how much it weighs, icon of the game, minutes or None for as long as it is true)
 MOODS = {
     'near_loss': (UNCOMFORTABLE, 4, LABOR, None),
@@ -49,6 +54,12 @@ MOODS = {
     'grief': (SAD, 5, MOURNING, GRIEF_MINUTES),
     'chest': (UNCOMFORTABLE, 1, PREGNANT, BODY_MINUTES),
     'hips': (CONFIDENT, 1, PREGNANT, BODY_MINUTES),
+    'tight': (UNCOMFORTABLE, 1, PREGNANT, None),
+    'tight_strong': (UNCOMFORTABLE, 3, LABOR, None),
+    'kicks': (HAPPY, 1, PREGNANT, KICK_MINUTES),
+    'kicks_strong': (HAPPY, 2, PREGNANT, KICK_MINUTES),
+    'kicks_weak': (TENSE, 1, WORRIED, KICK_MINUTES),
+    'kicks_many': (HAPPY, 2, PREGNANT, KICK_MINUTES),
 }
 # Good and bad icon of each type; all of them come with the base game.
 TYPES = {
@@ -68,6 +79,12 @@ MOOD_MODEL = 100188
 MOOD_MODEL_NAME = b'buff_Object_Baby_Mourn'
 MOOD_NAME_HASH, MOOD_STINGS, MOOD_TEXTS, MOOD_ICON, MOOD_TYPE, MOOD_NAME = (
     0x24, 0x60, 0x80, 0x90, 0xA0, 0x289)
+
+# Gestures: a mixer plays an animation, whose state machine names the clips. We
+# copy the machine of the game's pregnant idles and put our own clips in it.
+ANIMATION, MIXER, MACHINE = 0xEE17C6AD, 0xE882D22F, 0x02D5DF13
+MACHINE_MODEL, MACHINE_STATE = 0x12F81515DDB1438A, 'PregnancyBuff'
+PREGNANT_THOUGHT = 26634  # the balloon over the head
 
 
 def trait_xml(name, ages, icon):
@@ -151,6 +168,69 @@ def trait_simdata(model, name, icon):
     return data
 
 
+def find_machine(game):
+    """The game's own state machine as last patched."""
+    for kind in ('Delta', 'Full'):
+        pattern = 'Data/Simulation/Simulation{}Build*.package'.format(kind)
+        for path in sorted(glob.glob(os.path.join(game, pattern))):
+            with open(path, 'rb') as handle:
+                for entry in list(package_entries(handle)):
+                    if (entry[0], entry[2]) == (MACHINE, MACHINE_MODEL) and entry[4]:
+                        return read_entry(handle, entry)
+    raise SystemExit("The game's pregnant idle animations were not found.")
+
+
+def machine(model, clip, seated):
+    """The model with every clip replaced. Texts are found by their distance."""
+    data, places = bytearray(model), {}
+    for name in {clip, seated or clip}:
+        places[name] = len(data)
+        data += '@ClipController(clip={}, loop_count=#1)'.format(name).encode() + b'\0'
+        data += bytes(-len(data) % 4)
+    found = list(re.finditer(rb'@ClipController\(clip=(\w+), loop_count=#1\)\0', model))
+    if not found:
+        raise ValueError('the model state machine has changed')
+    for match in found:
+        at = match.start()
+        users = [i for i in range(0, at, 4) if struct.unpack_from('<I', model, i)[0] == at - i]
+        if len(users) != 1:
+            raise ValueError('the model state machine has changed')
+        target = places[seated or clip] if b'_seated_' in match.group(1) else places[clip]
+        struct.pack_into('<I', data, users[0], target - users[0])
+    return bytes(data)
+
+
+def animation_xml(name, balloon):
+    thought = '' if not balloon else """
+  <U n="_overrides"><V n="balloons" t="enabled"><L n="enabled"><U>
+    <L n="balloon_choices"><U><V n="item" t="balloon_category">
+      <T n="balloon_category">{}</T></V></U></L>
+    <T n="balloon_delay">2</T>
+  </U></L></V></U>""".format(PREGNANT_THOUGHT)
+    return """<?xml version="1.0" encoding="utf-8"?>
+<I c="AnimationElement" i="animation" m="animation.animation_element" n="Gravida_Animation_{name}" s="{id}">{thought}
+  <T n="asm_key">{kind:08x}:00000000:{machine:016x}</T>
+  <L n="begin_states"><T>{state}</T></L>
+  <L n="end_states"><T>exit</T></L>
+</I>""".format(name=name, id=fnv64('Gravida_Animation_' + name), thought=thought, kind=MACHINE,
+               machine=fnv64('Gravida_Machine_' + name), state=MACHINE_STATE)
+
+
+def mixer_xml(name):
+    return """<?xml version="1.0" encoding="utf-8"?>
+<I c="MixerInteraction" i="interaction" m="interactions.base.mixer_interaction" n="Gravida_Gesture_{name}" s="{id}">
+  <T n="allow_autonomous">False</T>
+  <T n="allow_user_directed">False</T>
+  <V n="basic_focus" t="do_not_change_focus" />
+  <V n="outcome" t="single"><U n="single"><U n="actions"><V n="animation_ref" t="enabled">
+    <U n="enabled"><T n="factory">{animation}</T></U>
+  </V></U></U></V>
+  <E n="target_type">ACTOR</E>
+  <T n="visible">False</T>
+</I>""".format(name=name, id=fnv64('Gravida_Gesture_' + name),
+               animation=fnv64('Gravida_Animation_' + name))
+
+
 def string_table(column):
     entries, total = b'', 0
     for name, languages in TEXTS.items():
@@ -173,10 +253,29 @@ def build(game):
         key = fnv64('Gravida_Mood_' + name)
         resources[BUFF, 0, key] = mood_xml(name, mood, weight, icon, minutes).encode()
         resources[SIMDATA, BUFF_GROUP, key] = mood_simdata(model, name, mood, weight, icon)
+    model = find_machine(game)
+    for name, (clip, seated, _pack) in GESTURES.items():
+        resources[MACHINE, 0, fnv64('Gravida_Machine_' + name)] = machine(model, clip, seated)
+        resources[ANIMATION, 0, fnv64('Gravida_Animation_' + name)] = animation_xml(
+            name, name.startswith('rub')).encode()
+        resources[MIXER, 0, fnv64('Gravida_Gesture_' + name)] = mixer_xml(name).encode()
     table = fnv64('Gravida_Texts') & (1 << 56) - 1
     for locale in LOCALES:
         resources[STRINGS, 0x80000000, locale << 56 | table] = string_table(locale in CHINESE)
     return resources
+
+
+def check_modules(game, resources):
+    """The game skips tuning whose module is gone, without a word. So look first."""
+    scripts = set()
+    for path in glob.glob(os.path.join(game, 'Data/Simulation/Gameplay/*.zip')):
+        with zipfile.ZipFile(path) as archive:
+            scripts.update(archive.namelist())
+    texts = [data for data in resources.values() if data.startswith(b'<?xml')]
+    named = {re.search(rb'<I [^>]*\bm="([\w.]+)"', data).group(1).decode() for data in texts}
+    missing = [name for name in sorted(named) if name.replace('.', '/') + '.pyc' not in scripts]
+    if missing:
+        raise SystemExit('The game no longer has ' + ', '.join(missing))
 
 
 def main():
@@ -186,6 +285,7 @@ def main():
     options = parser.parse_args()
     os.makedirs(os.path.dirname(os.path.abspath(options.output)), exist_ok=True)
     resources = build(options.game)
+    check_modules(options.game, resources)
     write_package(options.output, resources)
     print('built', options.output, len(resources), 'resources')
 

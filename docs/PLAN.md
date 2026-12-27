@@ -185,13 +185,20 @@ Every occult fills the same four slots, so none feels thinner than the others. T
 
 | Fetus | The mother needs | Doing well | Doing badly | Moon |
 |---|---|---|---|---|
-| Vampire | Plasma; ordinary food fills her less and less | Lively at night, energy drains slower | Sunlight hurts her, the fetus drains her energy | New moon: thirstier for plasma (to be checked) |
+| Vampire | Plasma; ordinary food fills her less and less | Lively at night, energy drains slower | Sunlight hurts her, the fetus drains her energy | Waning crescent, the last of the moonlight: thirstier for plasma, and the fetus is lively |
 | Werewolf | Meat, and ways to vent fury | Wolf instincts: confident, better at physical activity | Fury builds up into sudden outbursts | Full moon: hungrier and angrier |
-| Mermaid | Water; hygiene drops faster | The fetus sings and lifts the mood of people nearby | The song turns into screaming and spoils their mood | Full moon: copes longer without water |
-| Spellcaster | To release magic, which builds up otherwise | Small helpful spells: repairs or cleans things nearby | Stray magic: breaks things, throws sparks | Full moon: helpful spells work more often |
-| Alien | Charged gems, Nitelite above all | Alien energy: her energy drains slower | Drains the gems around her, and tires her too | Gems charge faster at full moon, slower at new moon |
+| Mermaid | Water; hygiene drops faster | The fetus sings and lifts the mood of people nearby | The song turns into screaming and spoils their mood | Waning gibbous, just after the full moon when tides are highest: copes longer without water |
+| Spellcaster | To release magic, which builds up otherwise | Small helpful spells: repairs or cleans things nearby | Stray magic: breaks things, throws sparks | Waxing crescent, when power gathers: helpful spells work more often, and magic builds up faster |
+| Alien | Charged gems, Nitelite above all | Alien energy: her energy drains slower | Drains the gems around her, and tires her too | New moon, no moonlight and the clearest stars: the fetus is at its happiest and drains gems less |
 | Fairy | Emotions: feeds on strong moods, hers and those nearby; too many bad ones overload it | Her luck rises | Her luck falls | Quarter moons: luck leans good at first quarter, bad at third quarter |
 
+- Every type has moon phases of its own, with no overlap. Human babies get the waxing gibbous, rounder every night like a belly, at half the strength. In the base game werewolves, mermaids and spellcasters all react to the full moon, vampires to the new moon, and aliens to nothing, so we do not copy that. Built so far: being outside on such a night counts as care, and the baby moves more.
+- **Ghosts are an extra layer, not a seventh type.** To the game a ghost is a state after death: babies do not inherit it and are born alive. When either parent is a ghost at conception, that baby carries a ghostly touch on top of whatever type it is, such as ghost and vampire. To be made after the six types:
+  - It depends on the parents at conception and is kept with that baby, even if they come back to life.
+  - Doing well: a cool belly at night, more movement, and she is harder to scare. Doing badly: sudden cold, and things around her switch or shake by themselves.
+  - No moon of its own: it follows the baby's type, and is liveliest late at night.
+  - Its texts must never be mistaken for loss or stillbirth. The baby is alive and well.
+  - Still to check: how to recognise ghost parents, including temporary ghosts. PlantSims are left out: a timed change that is not inherited.
 - Strength grows over the three trimesters: hints, then clear, then strongest. The four slots should weigh about the same for every occult.
 - Several occult fetuses: every occult's effects show, but effects of the same kind do not stack; only the strongest counts.
 - A mother of the same occult has a lighter need, since her body is used to it. A werewolf mother's own fury rises faster.
@@ -302,15 +309,17 @@ Each phase must pass before the next one starts. Always test in a separate save.
 - Then fetal movement and practice contractions, which the occult differences build on. Both show as moods with a "(From ...)" line, never mention weeks, and forbid nothing:
   - **Fetal movement**: from the second trimester, clearer later on. Strong when the baby does well, rarer when it does badly, livelier with several babies. More common at night, and it follows each occult type's moon phase. No morph: every slider change rebuilds the whole body, too slow for a kick.
   - **Practice contractions**: from the second trimester, mild and rare; stronger and more common in the third. Tiredness and hard activity bring them on, rest and baths ease them, and pushing on makes them more frequent and harms the babies a little. They stop with rest while signs of early labor do not, and the texts must make that clear. A morph makes the belly tighter and rounder for a while, more so later in pregnancy. Try it small first, and keep only the mood if it looks bad.
-  - Animations come from the game and are not connected yet. Contractions: rubbing the back (`a_idle_pregnancy_rubBack_x`) when mild, and a short version of the labor idle `Buff_Pregnant_Labor` (76966) when stronger: hands on the belly, head back, breathing hard. Seen in game. Doubling over (`a_react_uncomfortable_high_slumpGrabBelly_x`) and bending back (`a_react_uncomfortable_backBend_x`) from the base game are other options, and deep breaths from Outdoor Retreat (`a_react_deepBreaths_x`) suit the relief.
-  - Animations for movement, none seen in game yet:
-    - Base game: rubbing the belly with one hand at the microwave (`a2o_microwave_run_rubTummy_x`), and the pregnant portrait poses with both hands on the belly (`a_portraitThumbnail_pregnant_01_x`, `02`).
-    - Get to Work: looking over one's own belly (`a_alien_pregnancy_inspectStomach_x`, three versions). Made for a pregnant belly, so the best fit.
-    - Cool Kitchen Stuff: rubbing the belly after ice cream (`a_react_iceCeam_rubTummy_x`, spelled like that in the game).
-    - By occult type: humming for mermaids (`a_mermaid_idle_humToSelf_x`), thirst for vampires (`a_vampire_thirstMotive_idle_x`).
-    - Others feel the baby through the game's own touch belly social.
-    - Not used: the hungry rub and pat have a growling stomach sound, and the pregnant idle `Buff_Pregnant_Idle` (11325) is morning sickness in the first trimester.
-  - The list comes from hand targets. 3,238 animations in the game put a hand on `BellyTarget` or `frontBellyTarget`, most of them in passing, while talking or dancing. Labor, touching the belly and looking over the belly all use `frontBellyTarget`, so prefer those, and check that the hands move out with the belly.
+  - Built so far: the rules, moods and animations (`sensations.py`, `gestures.py`), checked in game: the animations for all five feelings while standing, rubbing her belly while sitting, contractions that grow and stop with rest, not disturbing her while busy, and a human baby moving under a waxing gibbous moon but not a new one in the same conditions. Not yet checked: the other seated animations, the moons of the other types, and how often it all happens over a whole pregnancy. A pregnancy with one baby feels it move about 5 times and has 1 or 2 practice contractions. Nothing disturbs her sleep, and while she is busy there is only the mood. The morph is still to do.
+  - Animations come from the game. All 18 candidates were played in game, standing. Twelve of them were seen with a full term belly, and the hands stay outside it. Chosen:
+    - Movement: rubbing the belly with one hand (base game `a2o_microwave_run_rubTummy_x`, Cool Kitchen Stuff `a_react_iceCeam_rubTummy_x`, spelled like that in the game).
+    - Animations by occult type wait until we make our own with animation tools (v2.0). Looking over the belly from Get to Work (`a_alien_pregnancy_inspectStomach_x`) glows green, but it belongs to the game's own alien abduction pregnancies, so we leave it alone.
+    - Others touch the belly through the game's own social. No new interactions.
+    - Mild contractions: rubbing the back (`a_idle_pregnancy_rubBack_x`) and bending back (`a_react_uncomfortable_backBend_x`).
+    - Stronger ones: both hands on the belly, breathing hard or moaning (`a2o_baby_idle_labor_breatheHeavy_offLot_loop_x`, `moan`, `groan`), and doubling over at the strongest (`a_react_uncomfortable_high_slumpGrabBelly_x`).
+    - Relief: deep breaths (base game `a_react_confident_high_deepBreath_x`; Outdoor Retreat `a_react_deepBreaths_x`).
+    - Not used: the pregnant portrait poses (they last a moment), the hungry belly rub (growling sound, and she points at her mouth), and the pregnant idle (morning sickness in the first trimester).
+    - Not seen: larger bellies with multiples, the seated versions, and the faces up close.
+  - How: copy one of the game's animation state machines (ASM) and swap the clip names in it. That plays any clip.
 - Vampires and werewolves first, then aliens and fairies, then mermaids and spellcasters. Move on once a pair is fun.
 - Done when: a player can guess the baby's occult type from the pregnancy alone, without notifications.
 

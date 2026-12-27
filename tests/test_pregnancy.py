@@ -7,8 +7,9 @@ from unittest import mock
 ROOT = os.path.join(os.path.dirname(__file__), '..')
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 
-GAME = ('services', 'sims4', 'sims4.log', 'sims4.math', 'sims4.resources', 'terrain',
-        'interactions', 'interactions.base', 'interactions.base.super_interaction', 'interactions.base.interaction',
+GAME = ('services', 'sims4', 'sims4.common', 'sims4.log', 'sims4.math', 'sims4.resources', 'terrain',
+        'interactions', 'interactions.aop', 'interactions.context', 'interactions.priority',
+        'interactions.base', 'interactions.base.super_interaction', 'interactions.base.interaction',
         'interactions.utils', 'interactions.utils.pregnancy_interactions', 'lunar_cycle',
         'lunar_cycle.lunar_cycle_enums', 'objects', 'objects.components',
         'objects.components.types', 'sims', 'sims.occult', 'sims.occult.occult_enums',
@@ -16,7 +17,7 @@ GAME = ('services', 'sims4', 'sims4.log', 'sims4.math', 'sims4.resources', 'terr
         'sims.pregnancy.pregnancy_tracker', 'sims.sim_info_types', 'sims.sim_spawner',
         'protocolbuffers', 'protocolbuffers.Localization_pb2', 'sickness',
         'sickness.sickness_service')
-OURS = ('gravida.pregnancy', 'gravida.moods', 'gravida.marks', 'gravida.hooks')
+OURS = ('gravida.pregnancy', 'gravida.gestures', 'gravida.moods', 'gravida.marks', 'gravida.hooks')
 with mock.patch.dict(sys.modules, {name: mock.MagicMock() for name in GAME}):
     from gravida import pregnancy
 for name in OURS:
@@ -81,7 +82,8 @@ class PregnancyTests(unittest.TestCase):
                 mock.patch.object(pregnancy, 'occult_names', return_value=[]), \
                 mock.patch.object(Ledger, 'is_outdated', return_value=False), \
                 mock.patch.object(pregnancy.moods, 'show', show), \
-                mock.patch.object(pregnancy.moods, 'feel') as grieve:
+                mock.patch.object(pregnancy.gestures, 'play') as play, \
+                mock.patch.object(pregnancy.moods, 'feel') as feel:
             pregnancy.update_care(mother)
             for _ in range(100):
                 if not mother.is_pregnant or mother.stat.value >= until:
@@ -91,7 +93,9 @@ class PregnancyTests(unittest.TestCase):
             else:
                 self.fail('she never goes into labor')
         self.last_moods = last
-        return seen, grieve.called
+        self.gestures = [call[0][1] for call in play.call_args_list]
+        self.felt = [call[0][1] for call in feel.call_args_list]
+        return seen, 'grief' in self.felt
 
     def test_an_ordinary_pregnancy_ends_on_time(self):
         mother = Mother(0.5, baby(0.5))
@@ -147,6 +151,31 @@ class PregnancyTests(unittest.TestCase):
             self.assertEqual([pregnancy._is_born(f) for f in mother.ledger.fetuses], [True, False])
         with mock.patch.object(pregnancy.settings, 'get', return_value=False):
             self.assertTrue(all(map(pregnancy._is_born, mother.ledger.fetuses)))
+
+    def test_contractions_grow_while_she_pushes_on(self):
+        mother = Mother(0.7, baby(0.7))
+        moods, _ = self.live(mother, ['heat'], luck=0.0, until=75, premature_births=False)
+        self.assertIn('tight_strong', moods)
+        self.assertEqual(self.gestures[:3], [2, 3, 3])
+        self.assertLess(mother.ledger.fetuses[0].condition, -0.005)
+
+    def test_rest_ends_contractions(self):
+        mother = Mother(0.7, baby(0.7))
+        mother.ledger.tight = 3
+        self.live(mother, ['rest'], until=72)
+        self.assertEqual((mother.ledger.tight, self.gestures[0]), (0, 'relief'))
+
+    def test_babies_are_felt_but_not_while_she_sleeps(self):
+        self.live(Mother(0.5, baby(0.5)), ['rest'], luck=0.0, until=52)
+        self.assertEqual((set(self.felt), set(self.gestures)), ({'kicks'}, {'movement'}))
+        self.live(Mother(0.5, baby(0.5)), ['sleep'], luck=0.0, until=52)
+        self.assertEqual(self.felt + self.gestures, [])
+
+    def test_signs_of_early_labor_never_mix_with_practice(self):
+        mother = Mother(0.6, baby(0.6, -0.1))
+        moods, _ = self.live(mother, ['heat'], luck=0.0, until=68)
+        self.assertIn('near_labor', moods)
+        self.assertFalse([m for m in moods if m.startswith('tight')])
 
     def test_sips_of_one_drink_are_one_meal(self):
         mother = mock.Mock(sim_id=5)
