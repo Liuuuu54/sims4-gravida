@@ -104,10 +104,23 @@ What the mother does changes how the babies grow, and the body shows it. Nothing
 - Helps: good meals, enough sleep, light exercise, massage and rest.
 - Harms: drinking, smoking, going hungry, exhaustion, repeated heavy exercise, extreme temperatures.
 - Size moves the belly slider up or down by a small amount. It also affects birth weight, the due date and the chance of a premature birth.
-- An overfed mother gains on her hips and thighs, not on the baby. This uses a separate, optional slider that is removed after birth.
+- Eating too much shows on the mother's hips, not on the baby.
 - Occult fetuses can react differently, for example a vampire fetus to plasma.
 - When Responsible Pregnancy is installed we read its trackers (alcohol, diet, strenuous activity) instead of tracking the same thing twice. Without it we use base game needs and buffs.
 - Pregnancy loss stays with Pandasama.
+
+### Hips and chest
+
+Not built yet. Belly, hips and chest each have their own slider and their own cause:
+
+| Part | Follows | Does not follow |
+|---|---|---|
+| Belly | Age, number and size of the fetuses | The mother's weight |
+| Hips | A small widening with gestational age (about 1 to 1.5 cm at term), plus the mother's diet | Number or size of fetuses |
+| Chest | Gestational age, starting in the first trimester before the belly shows | Diet, number or size of fetuses |
+
+- Right now the base game's pregnancy table grows the chest together with the belly, so triplets or a large baby would enlarge it too. That entry has to come out of the table first.
+- Both are optional and never saved into the Sim's own shape. After birth the hips fade slowly. The chest does too, but stays while nursing if Pandasama's lactation module is installed.
 
 ### Occults: inheritance
 
@@ -209,6 +222,7 @@ Each phase must pass before the next one starts. Always test in a separate save.
 
 ### Phase 3: Remove restrictions
 - Built from the phase 1 list, with an exclusion list. Started early: in game, the shared pregnancy tests pass at every stage, labor included, and deaths are blocked only in labor. Individual interactions have not been played through yet.
+- 44 base game career interactions are left alone. They are blocked by a stress buff that lasts up to one Sim hour and goes to partners who see the labor, not to the Sim giving birth.
 - Done when: with the old restriction mod removed, everything on the list works and there are no new lastException files.
 
 ### Phase 4: Compatibility and settings
