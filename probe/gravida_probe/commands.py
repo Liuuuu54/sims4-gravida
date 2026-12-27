@@ -134,6 +134,7 @@ def _cast(output, _connection):
             ('Vampire', Gender.FEMALE, Age.YOUNGADULT, OccultType.VAMPIRE),
             ('Alien', Gender.FEMALE, Age.YOUNGADULT, OccultType.ALIEN),
             ('Mermaid', Gender.FEMALE, Age.YOUNGADULT, OccultType.MERMAID),
+            ('Fairy', Gender.FEMALE, Age.YOUNGADULT, OccultType.FAIRY),
             ('Male', Gender.MALE, Age.YOUNGADULT, None)):
         if name in existing:
             continue
@@ -201,6 +202,26 @@ def _forms(output, _connection):
             info.occult_tracker.switch_to_occult_type(
                 OccultType(int(occult)) if is_human else OccultType.HUMAN)
             output('Gravida: {} is now {!r}'.format(info.first_name, info.current_occult_types))
+    return True
+
+
+def _parts(output, _connection):
+    """List what the active Sim's body is made of."""
+    info = _active_sim_info(_connection)
+    category, index = info.get_current_outfit()
+    outfit = info.get_outfit(category, index)
+    lines = ['{} {!r} {!r} age {!r}'.format(
+        info.first_name, info.gender, info.current_occult_types, info.age)]
+    lines.append('outfit {!r} {}'.format(category, index))
+    lines.append('parts ' + ' '.join(hex(p) for p in outfit.part_ids))
+    lines.append('traits ' + ' '.join(t.__name__ for t in info.trait_tracker.equipped_traits
+                                      if 'Gender' in t.__name__ or 'Frame' in t.__name__))
+    from gravida import shape
+    lines.append('sliders ' + ' '.join('{:x}={:.2f}'.format(m.key, m.amount)
+                                       for m in shape._read(info).body_modifiers))
+    with open(os.path.join(_output_folder(), 'gravida_parts.txt'), 'a') as handle:
+        handle.write('\n'.join(lines) + '\n\n')
+    output('Gravida: wrote gravida_parts.txt')
     return True
 
 
@@ -386,6 +407,11 @@ def gravida_everyone(belly: float = 0.0, chest: float = 0.0, hips: float = 0.0, 
 @sims4.commands.Command('gravida.forms', command_type=_LIVE)
 def gravida_forms(_connection=None):
     return _run('gravida.forms', _forms, _connection)
+
+
+@sims4.commands.Command('gravida.parts', command_type=_LIVE)
+def gravida_parts(_connection=None):
+    return _run('gravida.parts', _parts, _connection)
 
 
 @sims4.commands.Command('gravida.body', command_type=_LIVE)
