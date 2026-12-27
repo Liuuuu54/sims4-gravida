@@ -31,7 +31,7 @@ def _is_covered(sim_info):
     return sim_info.is_human and sim_info.age >= Age.YOUNGADULT
 
 
-def _now():
+def now():
     return services.time_service().sim_now.absolute_hours()
 
 
@@ -85,7 +85,7 @@ def conceive(mother, father, origin=PregnancyOrigin.DEFAULT, identical=1):
     if room < identical:
         return []
     seed = random.randint(1, MAX_UINT32)
-    added = ledger.add(_now(), father.sim_id, seed, False, identical=identical,
+    added = ledger.add(now(), father.sim_id, seed, False, identical=identical,
                        origin=int(origin))
     _sync(mother.pregnancy_tracker)
     return added
@@ -157,7 +157,7 @@ def _create_with_extras(original, tracker):
         fetuses = ledger.sync_first(
             [(data.genetics, data.gender == Gender.MALE) for data in first],
             tracker.get_partner_id(),
-            _now() - (gestational_age(tracker._sim_info) or 0.0) * TERM_HOURS,
+            now() - (gestational_age(tracker._sim_info) or 0.0) * TERM_HOURS,
             tracker._seed)
         for data, fetus in zip(first, fetuses):
             _attach(ledger, data, fetus)

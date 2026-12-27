@@ -9,6 +9,7 @@ import random
 SAME_TIME_HOURS = 24
 FIRST_TRIMESTER = 1 / 3
 MAX_FETUSES = 6
+# Shares of the chance this WooHoo would have had without a pregnancy.
 CHANCES = {'superfecundation': 0.30, 'superfetation': 0.05}
 CHANCE_AFTER_SUCCESS = 0.5  # each extra conception halves the next chance
 
@@ -93,7 +94,7 @@ class Ledger:
         return 'superfetation' if self.oldest_age < FIRST_TRIMESTER else None
 
     def chance(self, now):
-        """Chance that WooHoo adds a baby to an existing pregnancy."""
+        """Share of the ordinary chance that WooHoo adds a baby now."""
         conceptions = len({f.conceived_at for f in self.fetuses})
         base = CHANCES.get(self.conception_kind(now), 0.0)
         return base * CHANCE_AFTER_SUCCESS ** max(conceptions - 1, 0)

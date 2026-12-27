@@ -57,7 +57,7 @@ All numbers are configurable defaults, to be settled after testing.
 - **Superfecundation**: another conception within 24 Sim hours of the first. Both count as the same gestational age.
 - **Superfetation**: another conception after 24 hours, **only while the first pregnancy is in its first trimester**. The new fetus ages from its own conception.
 - The partner can be the same Sim or a different one.
-- Default chances: 30% for superfecundation, 5% for superfetation, decreasing after each success.
+- The chance is this WooHoo's ordinary chance times a share: 30% for superfecundation, 5% for superfetation, halved after each success. Trying for a baby at the usual 80% gives 24% or 4%. WooHoo that could not cause a pregnancy stays at zero. One roll per couple every 8 hours.
 - At most 6 babies in total. The household limit (8 in the base game) still applies.
 - **Identical twins always share father, age, gender and occult type.** Fraternal siblings are rolled separately.
 - Gestational age is **accumulated** at each fetus's own growth rate, so two babies conceived together can develop at different speeds.
@@ -96,7 +96,7 @@ The base game uses its ordinary fat belly for pregnancy. An optional package (`t
 - At 0.5, the value inferred for the first trimester, there is almost no belly yet.
 - At 1.3 the first version had a ridge at the flank. It has been smoothed, and the ridge is gone in game at 1.3 and 1.45.
 - Belly 1.0 also checked in game on an elder, a man, and the occult forms of a werewolf, vampire and alien, in several outfits. Teens show no belly; they cannot get pregnant in the base game.
-- Not checked in game: mermaid tails, and sizes above 1.0 on anyone but the first Sim.
+- Mermaid tails show the belly too. Not checked in game: sizes above 1.0 on anyone but the first Sim.
 
 ### Prenatal care
 
@@ -187,14 +187,15 @@ At most two differences per occult, and each must pass the no-mood-only rule. Ne
 - **Fetus ledger**: id, father, conception time, accumulated age, growth rate, occult type, origin, seed and identical group for each fetus. Occult type is decided at conception and reused at birth.
 - **Occult behavior lives in a data table.** The core only reads the table, so adding or tuning an occult needs no core change.
 - **Wrap original functions, never replace them**, so other mods' changes keep working:
-  - `start_pregnancy`: when already pregnant, roll for an extra fetus instead
+  - `SuperInteraction._post_perform`: when a WooHoo ends, roll for an extra fetus
+  - WickedWhims' own pregnancy roll: use its result for pregnant Sims, which it otherwise drops
   - `create_offspring_data`: run the original, then append the extra fetuses
   - `create_sim_info`: swap in the fetus's own father and origin for that call, and always restore them
   - `clear_pregnancy`: clear the ledger
 - **Saving**: the ledger travels inside the game's own save, as extra numbers after the two parent ids. The game only reads the first two.
 - **Extra babies**: for each one the game is briefly shown that fetus's father and seed, so genetics, traits, family tree and relationships come from the game's own code.
 - **What is fixed when**: occult type and other inherited traits at conception, sex at the end of the first trimester (diet can change it until then). MC Command Center picks a new seed after every conception, so the ledger follows it early on and puts the old seed back later.
-- **Removing restrictions**: after the game loads, turn human pregnancy conditions into ones that always pass. Pet conditions, other mods' own interactions, deaths, conception (until phase 2) and content chosen by pregnancy, such as doctor visits, are left alone.
+- **Removing restrictions**: after the game loads, turn human pregnancy conditions into ones that always pass. Pet conditions, other mods' own interactions, deaths, and content chosen by pregnancy, such as doctor visits, are left alone.
 
 Phase 1 scanned all 35,983 interactions, expansion packs included, with `sims4me_pregnantsimscandomore` installed. 517 were flagged, including false positives such as gender options and other mods' own interactions. The real leftovers:
 
@@ -216,7 +217,7 @@ No pack is required. The core refers to base game tuning only.
 ### Still unknown
 
 1. ~~What happens when belly progress goes above 1.0.~~ Answered in phase 1: it renders larger.
-2. Whether the base game, MCCC and WickedWhims call `start_pregnancy` at all for a Sim who is already pregnant. Each one that doesn't needs an adapter.
+2. ~~Whether the base game, MCCC and WickedWhims call `start_pregnancy` for a Sim who is already pregnant.~~ None of them do, so we listen for WooHoo itself. The ordinary chance comes from MCCC's settings when it is installed. Trying for a baby stays available through the first trimester.
 3. Whether Pandasama's birth flow accepts four or more babies. Its published home birth animations cover twins and triplets.
 4. Whether genetic data survives if a father dies, moves away or is culled before the birth.
 5. Whether unblocked interactions misbehave when they lack suitable animations.
@@ -240,7 +241,8 @@ Each phase must pass before the next one starts. Always test in a separate save.
   - The ledger is unchanged after saving, quitting and reloading
   - With the mod removed, the save still loads and the Sim can give birth
 - In game so far: a man and a vampire as fathers, three babies, born both directly and at a bassinet with Pandasama, MCCC and WickedWhims installed. Parents, relationships, sex and occult type all matched the ledger, which also survived saving and quitting. A full household refuses extra babies.
-- Still to check: the bassinet birth and save reload again since sex and occult type were fixed in the ledger, superfetation in game, a werewolf father, and removing the mod.
+- Also in game: four babies by three fathers, one of them conceived later, unchanged after quitting and born together at a bassinet. WooHoo adds a baby through the base game's bed and through WickedWhims' roll (called directly, without its scene). With the mod removed, the same save loads and the first baby is born.
+- Still to check: a baby who inherits being a werewolf. The werewolf father's twins came out human.
 
 ### Phase 3: Remove restrictions
 - Built from the phase 1 list, with an exclusion list. Started early: in game, the shared pregnancy tests pass at every stage, labor included, and deaths are blocked only in labor. Individual interactions have not been played through yet.

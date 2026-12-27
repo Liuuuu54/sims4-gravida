@@ -8,11 +8,12 @@ from event_testing.tests import TestSetInstance
 from sims.sim_info_tests import BuffTest
 from sims4.resources import Types
 
-from gravida import shape
+from gravida import shape, woohoo
 from gravida.relax import Relaxer, relax_all
 
 logger = sims4.log.Logger('Gravida')
 LABOR_STATE = 75273  # Pregnant_InLabor
+FIRST_TRIMESTER = 'Pregnant_FirstTrimester'
 last_result = 'has not run'
 
 
@@ -23,9 +24,10 @@ def _lift(manager):
         if getattr(labor, '__name__', '') != 'Pregnant_InLabor':
             last_result = 'skipped: the labor state was not found in this game version'
             return
+        first = next(s for s in labor.state.values if s.__name__ == FIRST_TRIMESTER)
         operators = sims4.math.Operator
         relaxer = Relaxer(StateTest, BuffTest, labor, *(
-            (o.function, o) for o in (operators.LESS_OR_EQUAL, operators.NOTEQUAL)))
+            (o.function, o) for o in (operators.LESS_OR_EQUAL, operators.NOTEQUAL)), first_trimester=first)
         snippets = services.get_instance_manager(Types.SNIPPET).types.values()
         test_sets = [s for s in snippets if issubclass(s, TestSetInstance)]
         failures = relax_all(test_sets, list(manager.types.values()), relaxer)
@@ -45,4 +47,5 @@ def gravida_status(_connection=None):
     output = sims4.commands.CheatOutput(_connection)
     output('Gravida: restrictions: ' + last_result)
     output('Gravida: chest and hips: ' + shape.last_result)
+    output('Gravida: WooHoo: {}; {}'.format(woohoo.status, woohoo.last_result))
     return True

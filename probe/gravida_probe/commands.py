@@ -148,7 +148,7 @@ def _cast(output, _connection):
             household=household, tgt_client=client, account=client.account,
             sim_position=position, creation_source='gravida test cast',
             household_change_origin=HouseholdChangeOrigin.CHEAT_LOD_SIM_INFO)
-        info = next(i for i in household if i.first_name == name)
+        info = next(i for i in household if i.first_name.lower() == name.lower())
         if occult is not None:
             info.occult_tracker.add_occult_type(occult)
     output('Gravida: {}'.format(', '.join(
@@ -266,8 +266,8 @@ def _make_room():
     Household.MAXIMUM_SIZE = 16  # only until the game is closed
 
 
-def _two_fathers(output, _connection):
-    """Make the active Sim pregnant by one man, then add a vampire's twins."""
+def _two_fathers(occult_name, twins, output, _connection):
+    """Make the active Sim pregnant by one man, then add an occult's twins."""
     from gravida import pregnancy
     from sims.occult.occult_enums import OccultType
     from sims.sim_info_types import Age, Gender
@@ -278,7 +278,7 @@ def _two_fathers(output, _connection):
         return False
     _make_room()
     fathers = []
-    for name, occult in (('Fatherone', None), ('Fathertwo', OccultType.VAMPIRE)):
+    for name, occult in (('Fatherone', None), ('Fathertwo', OccultType[occult_name.upper()])):
         infos, _ = SimSpawner.create_sim_infos(
             (SimCreator(gender=Gender.MALE, age=Age.YOUNGADULT, first_name=name,
                         last_name='Gravida'),), creation_source='gravida test fathers')
@@ -287,9 +287,116 @@ def _two_fathers(output, _connection):
         fathers.append(infos[0])
     mother.pregnancy_tracker.start_pregnancy(mother, fathers[0])
     lines = ['start ' + mother.first_name] + _describe(mother)
-    added = pregnancy.conceive(mother, fathers[1], identical=2)
+    added = pregnancy.conceive(mother, fathers[1], identical=twins) if twins else []
     lines += ['added {}'.format(len(added))] + _describe(mother)
     return _log(lines, output)
+
+
+def _named(name):
+    return next(i for i in services.sim_info_manager().values() if i.first_name.lower() == name.lower())
+
+
+def _add(name, output, _connection):
+    """Add one baby by a Sim, given by first name."""
+    from gravida import pregnancy
+    mother = _active_sim_info(_connection)
+    added = pregnancy.conceive(mother, _named(name))
+    return _log(['added {}'.format(len(added))] + _describe(mother), output)
+
+
+def _older(hours, output, _connection):
+    """Pretend everything so far was conceived this many hours earlier."""
+    from gravida import pregnancy
+    sim_info = _active_sim_info(_connection)
+    for fetus in pregnancy.get_ledger(sim_info).fetuses:
+        fetus.conceived_at -= hours
+    return _log(['older by {}'.format(hours)] + _describe(sim_info), output)
+
+
+def _odds(name, sure, output, _connection):
+    """Show the chances with a partner; sure makes every allowed roll succeed."""
+    import sys
+    from gravida import ledger, pregnancy, woohoo
+    mother, father = _active_sim_info(_connection), _named(name)
+    if sure:
+        ledger.CHANCES = dict.fromkeys(ledger.CHANCES, 1.0)
+        ledger.CHANCE_AFTER_SUCCESS = 1.0
+        woohoo._last_roll.clear()
+    lines = ['share {} trying {} plain {} can father {}; {}; {}'.format(
+        pregnancy.get_ledger(mother).chance(pregnancy.now()),
+        woohoo._ordinary_chance(mother, True), woohoo._ordinary_chance(mother, False),
+        woohoo._can_father(father), woohoo.status, woohoo.last_result)]
+    module = sys.modules.get(woohoo.WW_HELPER)
+    if module is not None:
+        turbo = [module.TurboSim(i) for i in (mother, father)]
+        lines.append('WickedWhims chance {} {} can get pregnant {}'.format(
+            *[module.get_sim_current_pregnancy_chance(t) for t in turbo],
+            module.can_sim_get_pregnant(turbo[0], household_limit=False)))
+    return _log(lines, output)
+
+
+def _ww(name, output, _connection):
+    """Run WickedWhims' own pregnancy roll without its scene."""
+    import sys
+    from types import SimpleNamespace
+    from gravida import woohoo
+    mother, father = _active_sim_info(_connection), _named(name)
+    module = sys.modules[woohoo.WW_HELPER]
+    helper = SimpleNamespace(_get_possible_partners=lambda *_: [(father.sim_id, True)])
+    result = module.SexInstancePregnancyHelper._try_impregnate_sim(
+        helper, 0, module.TurboSim(mother))
+    return _log(['WickedWhims {}'.format(result[:3]), woohoo.last_result]
+                + _describe(mother), output)
+
+
+def _log_woohoo():
+    """Write down how every WooHoo interaction ends."""
+    from gravida import woohoo
+    from gravida.hooks import run_after
+    from interactions.base.super_interaction import SuperInteraction
+    from tag import Tag
+
+    def ended(interaction):
+        if Tag.Social_Woohoo in interaction.interaction_category_tags:
+            _log(['ended {} by {} with {} initiated {} uncanceled {} trying {}; {}'.format(
+                type(interaction).__name__, interaction.sim, interaction.target,
+                getattr(interaction, 'initiated', None), interaction.uncanceled,
+                Tag.Interaction_TryForBaby in interaction.interaction_category_tags,
+                woohoo.last_result)], lambda line: None)
+    run_after(SuperInteraction, '_post_perform', ended)
+
+
+def _woohoo(name, interaction, output, _connection):
+    """Send the active Sim to a double bed with a partner."""
+    from interactions.context import InteractionContext
+    from interactions.priority import Priority
+    from objects.system import create_object
+    from relationships.relationship_track import RelationshipTrack
+    from tag import Tag
+    mother, father = _active_sim_info(_connection), _named(name)
+    for track in (RelationshipTrack.FRIENDSHIP_TRACK, RelationshipTrack.ROMANCE_TRACK):
+        mother.relationship_tracker.add_relationship_score(father.sim_id, 90, track)
+    sim, target = mother.get_sim_instance(), father.get_sim_instance()
+    for info in _household_sims(_connection):  # nobody else may interrupt
+        if info not in (mother, father):
+            info.get_sim_instance().destroy(cause='gravida woohoo test')
+    _log_woohoo()
+    beds = [d for t in Tag if 'bed' in t.name.lower()
+            for d in services.definition_manager().get_definitions_for_tags_gen({t})
+            if 'beddouble' in d.cls.__name__.lower()]
+    output('Gravida: {} beds'.format(len(beds)))
+    bed = create_object(beds[0])
+    x, z, surface = _dry_spot()
+    z += 4
+    spot = sims4.math.Vector3(x, terrain.get_terrain_height(x, z, surface), z)
+    bed.location = sims4.math.Location(
+        sims4.math.Transform(spot, sim.orientation), surface)
+    output('Gravida: {} at {}'.format(bed, bed.position))
+    affordance = services.get_instance_manager(
+        sims4.resources.Types.INTERACTION).get(interaction)
+    context = InteractionContext(sim, InteractionContext.SOURCE_SCRIPT, Priority.High)
+    result = sim.push_super_affordance(affordance, target, context, picked_object=bed)
+    return _log([str(result)], output)
 
 
 def _age(value, output, _connection):
@@ -573,13 +680,38 @@ def gravida_ledger(_connection=None):
 
 
 @sims4.commands.Command('gravida.two_fathers', command_type=_LIVE)
-def gravida_two_fathers(_connection=None):
-    return _run('gravida.two_fathers', _two_fathers, _connection)
+def gravida_two_fathers(occult: str = 'VAMPIRE', twins: int = 2, _connection=None):
+    return _run('gravida.two_fathers', _two_fathers, _connection, occult, twins)
 
 
 @sims4.commands.Command('gravida.age', command_type=_LIVE)
 def gravida_age(value: float = 0.0, _connection=None):
     return _run('gravida.age', _age, _connection, value)
+
+
+@sims4.commands.Command('gravida.add', command_type=_LIVE)
+def gravida_add(name: str = 'Male', _connection=None):
+    return _run('gravida.add', _add, _connection, name)
+
+
+@sims4.commands.Command('gravida.older', command_type=_LIVE)
+def gravida_older(hours: float = 30.0, _connection=None):
+    return _run('gravida.older', _older, _connection, hours)
+
+
+@sims4.commands.Command('gravida.odds', command_type=_LIVE)
+def gravida_odds(name: str = 'Male', sure: bool = False, _connection=None):
+    return _run('gravida.odds', _odds, _connection, name, sure)
+
+
+@sims4.commands.Command('gravida.ww', command_type=_LIVE)
+def gravida_ww(name: str = 'Male', _connection=None):
+    return _run('gravida.ww', _ww, _connection, name)
+
+
+@sims4.commands.Command('gravida.woohoo', command_type=_LIVE)
+def gravida_woohoo(name: str = 'Male', interaction: int = 13097, _connection=None):
+    return _run('gravida.woohoo', _woohoo, _connection, name, interaction)
 
 
 @sims4.commands.Command('gravida.babies', command_type=_LIVE)

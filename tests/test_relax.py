@@ -41,7 +41,8 @@ class Groups(list):
 
 def relaxer():
     return Relaxer(StateTest, BuffTest, STATES['Pregnant_InLabor'],
-                   (operator.le, NS(name='LESS_OR_EQUAL')), (operator.ne, NS(name='NOTEQUAL')))
+                   (operator.le, NS(name='LESS_OR_EQUAL')), (operator.ne, NS(name='NOTEQUAL')),
+                   STATES['Pregnant_FirstTrimester'])
 
 
 def shared(name='testSet_PregnantDisallow', guid64=1, invert=None):
@@ -85,8 +86,17 @@ class RelaxTests(unittest.TestCase):
             self.assertEqual(kept(resolver=resolver), state != 'Pregnant_InLabor', state)
         self.assertEqual(kept.guid64, 1)
 
+    def test_trying_for_a_baby_lasts_through_the_first_trimester(self):
+        test_set = shared('testSet_TryForBaby')
+        picker = type('bed_TryForBaby_Picker_Male', (), {'guid64': 2, 'sim_tests': shared().test})
+        relax_all([test_set], [picker], relaxer())
+        for state in HUMAN:
+            early = state in HUMAN[:3]
+            self.assertEqual(allowed(test_set.test, state), early, state)
+            self.assertEqual(allowed(picker.sim_tests, state), early, state)
+
     def test_left_alone(self):
-        sets = [shared('testSet_TryForBaby'), shared('testSet_Doctor_CareerEvent'),
+        sets = [shared('testSet_Doctor_CareerEvent'),
                 shared(guid64=1 << 40), shared(invert=NS())]
         before = [s.test for s in sets]
         self.assertEqual(relax_all(sets, [], relaxer()), [])

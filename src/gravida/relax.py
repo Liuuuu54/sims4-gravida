@@ -14,10 +14,11 @@ FIRST_MOD_ID = 1 << 32
 # Dying in labor would lose the babies. The base game protects Sims as soon as
 # they are showing, which would make them immortal for most of the pregnancy.
 BLOCK_IN_LABOR = re.compile(r'death', re.I)
-# Conceiving again needs the multiple pregnancy core. The rest are not
-# restrictions: they pick content for Sims who are or are not pregnant.
+# Trying for a baby is allowed for as long as another one can be conceived.
+TRYING = re.compile(r'try_?for_?baby', re.I)
+# Not restrictions: they pick content for Sims who are or are not pregnant.
 LEAVE_ALONE = re.compile(
-    r'try_?for_?baby|science_?baby|makepregnant|^(testset_)?doctor_|duedate|feelbaby|'
+    r'science_?baby|makepregnant|^(testset_)?doctor_|duedate|feelbaby|'
     r'sharebignews|determinebabygender|matebreed', re.I)
 
 
@@ -68,7 +69,8 @@ class TestSetVariant:
 
 
 class Relaxer:
-    def __init__(self, state_test, buff_test, labor_state, less_or_equal, not_equal):
+    def __init__(self, state_test, buff_test, labor_state, less_or_equal, not_equal,
+                 first_trimester=None):
         """labor_state is the last pregnancy state, so "<= labor" always passes.
 
         The operators are (function, enum member) pairs. Tests for deaths use
@@ -78,6 +80,7 @@ class Relaxer:
         self._buff_test = buff_test
         self._labor_state = labor_state
         self._always, self._until_labor = less_or_equal, not_equal
+        self._first_trimester = first_trimester
         self.changed = 0
 
     def tests(self, value, until_labor=False):
@@ -91,6 +94,22 @@ class Relaxer:
             return self._state(value, until_labor)
         if isinstance(value, self._buff_test) and not until_labor:
             return self._buff(value)
+        return value
+
+    def trying(self, value):
+        """Like tests, but only up to the end of the first trimester."""
+        if _is_test_list(value):
+            items = [self.trying(item) for item in value]
+            if all(new is old for new, old in zip(items, value)):
+                return value
+            return type(value)(items)
+        if (isinstance(value, self._state_test) and self._first_trimester is not None
+                and forbids_pregnancy(_name(value.operator_enum), _name(value.value))):
+            relaxed = copy.copy(value)
+            relaxed.value = self._first_trimester
+            relaxed.operator, relaxed.operator_enum = self._always
+            self.changed += 1
+            return relaxed
         return value
 
     def _state(self, test, until_labor):
@@ -116,10 +135,10 @@ class Relaxer:
         return relaxed
 
 
-def _relax_attributes(cls, relaxer):
+def _relax_attributes(cls, relax):
     for name, value in list(vars(cls).items()):
         if 'test' in name.lower() and _is_test_list(value):
-            relaxed = relaxer.tests(value)
+            relaxed = relax(value)
             if relaxed is not value:
                 setattr(cls, name, relaxed)
 
@@ -127,6 +146,9 @@ def _relax_attributes(cls, relaxer):
 def _relax_test_set(cls, relaxer, variants):
     if (cls.guid64 >= FIRST_MOD_ID or cls.invert_test is not None
             or LEAVE_ALONE.search(cls.__name__)):
+        return
+    if TRYING.search(cls.__name__):
+        cls.test = relaxer.trying(cls.test)
         return
     original = cls.test
     relaxed = relaxer.tests(original)
@@ -144,7 +166,7 @@ def _relax_interaction(cls, relaxer, variants):
             cls.test_globals = type(tests)(
                 [variants.get(t, t) if isinstance(t, type) else t for t in tests])
         return
-    _relax_attributes(cls, relaxer)
+    _relax_attributes(cls, relaxer.trying if TRYING.search(cls.__name__) else relaxer.tests)
 
 
 def relax_all(test_sets, interactions, relaxer):
