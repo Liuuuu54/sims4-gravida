@@ -8,7 +8,7 @@ from event_testing.tests import TestSetInstance
 from sims.sim_info_tests import BuffTest
 from sims4.resources import Types
 
-from gravida import shape, woohoo
+from gravida import __version__, shape, woohoo
 from gravida.relax import Relaxer, relax_all
 
 logger = sims4.log.Logger('Gravida')
@@ -45,6 +45,7 @@ services.get_instance_manager(Types.INTERACTION).add_on_load_complete(_lift)
 @sims4.commands.Command('gravida.status', command_type=sims4.commands.CommandType.Live)
 def gravida_status(_connection=None):
     output = sims4.commands.CheatOutput(_connection)
+    output('Gravida ' + __version__)
     output('Gravida: restrictions: ' + last_result)
     output('Gravida: chest and hips: ' + shape.last_result)
     output('Gravida: WooHoo: {}; {}'.format(woohoo.status, woohoo.last_result))

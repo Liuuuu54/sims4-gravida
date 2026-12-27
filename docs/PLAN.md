@@ -126,7 +126,7 @@ What the mother does changes how the babies grow, and the body shows it. Nothing
 - WooHoo late in the third trimester has a small chance of starting labor early. It respects the premature birth switch.
 - Loss, early and late labor are described below.
 - Built so far: once per Sim hour, what the mother is going through moves each baby's size between 0.90 and 1.12, and the belly with it. The amount follows the progress of the pregnancy, not hours, so longer pregnancies stay balanced. Checked in game: plasma, meat and seafood, drinking, sunlight, night, water, hunger and filth are recognised, and ten hours of sunlight shrank a vampire baby but not her human brother. The other occult rules have only been checked outside the game.
-- Checked in game: birth traits on adults and newborns, losing one baby and then the last one, early labor with a stillborn sibling, overdue labor, moods, saving and loading, and holding back Pandasama. Labor and loss were brought on with test commands; a whole pregnancy played by hand is still to come. Each baby gets at most one trait, judged by how care changed it and not by its natural size: **robust** (needs drop slower, skills come faster), **frail** (tires, hungers and falls ill more easily until exercise makes up for it) or **premature** (slower skills until the teen years).
+- Checked in game: birth traits on adults and newborns, losing one baby and then the last one, early labor with a stillborn sibling, overdue labor, moods, saving and loading, and holding back Pandasama. Labor and loss were brought on with test commands; a whole pregnancy has not been played by hand, and 1.0 ships without that. Each baby gets at most one trait, judged by how care changed it and not by its natural size: **robust** (needs drop slower, skills come faster), **frail** (tires, hungers and falls ill more easily until exercise makes up for it) or **premature** (slower skills until the teen years).
 - The switches are in `gravida_settings.json`, written next to the mod on the first run. A window in the game was tried and taken out again.
 - Not built yet: birth weight. Overeating needs its own rule only if the game's own weight gain turns out not to be enough.
 
@@ -295,7 +295,7 @@ Each phase must pass before the next one starts. Always test in a separate save.
 ### Phase 4: Compatibility and settings
 - Add MCCC, WickedWhims, Pandasama and Pregnancy In Motion one at a time.
 - Settings file with the pregnancy loss and premature birth switches. Texts in English with a Traditional Chinese translation. An in-game menu can come later.
-- Done when: every combination goes from conception to birth with the right number of babies and the right fathers. v1.0 also includes chest growth from dairy and nursing, and a chest for the wolf form. Then release **v1.0**.
+- Done when: every combination goes from conception to birth with the right number of babies and the right fathers. v1.0 also includes chest growth from dairy and nursing, and a chest for the wolf form. Then release **v1.0**. Checked in separate stages rather than one whole pregnancy per combination.
 
 ### Phase 5: Prenatal care and occult pregnancies (v1.1)
 - Prenatal care first, since occult fetuses build on it. Done when two pregnancies played differently end with visibly different bellies and birth results.
@@ -312,6 +312,7 @@ Each phase must pass before the next one starts. Always test in a separate save.
   1. Separate belly shapes for multiples, on top of the base shape
   2. Fetal movement, belly holding and other actions missing from Pandasama and Pregnancy In Motion
   3. Occult visuals, such as a glowing belly for a spellcaster fetus
+- An optional file with a denser chest mesh for the beast form of female werewolves. A script can make it without Blender. It only helps bare skin, since clothes have meshes of their own.
 - No remakes of birth or stretching animations.
 
 ### A separate mod: alien and mermaid perk trees (after v1.2)
