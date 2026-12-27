@@ -14,3 +14,6 @@ lastException*.txt
 
 # Local path settings
 local.toml
+
+# Portable Python 3.7 used to build
+.toolchain/
