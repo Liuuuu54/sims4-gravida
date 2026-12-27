@@ -6,7 +6,6 @@ for a second conception. WooHoo that cannot lead to pregnancy stays at zero.
 import random
 import sys
 
-import services
 import sims4.log
 from interactions.base.super_interaction import SuperInteraction
 from sims.sim_info import SimInfo
@@ -14,8 +13,9 @@ from sims.sim_info_types import Species
 from sims4.resources import Types
 from tag import Tag
 
-from gravida.hooks import replace, run_after
-from gravida.pregnancy import conceive, get_ledger, now
+from gravida.hooks import replace, run_after, when_loaded
+from gravida.birth import woohoo_labor_chance
+from gravida.pregnancy import conceive, get_ledger, now, risk_early_labor
 
 logger = sims4.log.Logger('Gravida')
 TRY_FOR_BABY = 0.8  # the base game's own chance
@@ -48,6 +48,12 @@ def consider(mother, father, ordinary):
     return added
 
 
+def _late_woohoo(mother):
+    ledger = get_ledger(mother)
+    if ledger is not None:
+        risk_early_labor(mother, woohoo_labor_chance(ledger))
+
+
 def _can_father(sim_info):
     return any(t.__name__ == 'trait_GenderOptions_Pregnancy_CanImpregnate'
                for t in sim_info.trait_tracker.equipped_traits)
@@ -77,7 +83,10 @@ def _after_interaction(interaction):
         return
     is_trying = Tag.Interaction_TryForBaby in tags
     for mother, father in (couple, reversed(couple)):
-        if mother.is_pregnant and _can_father(father):
+        if not mother.is_pregnant:
+            continue
+        _late_woohoo(mother)
+        if _can_father(father):
             consider(mother, father, _ordinary_chance(mother, is_trying))
 
 
@@ -86,6 +95,8 @@ def _after_ww(original, helper, actor_id, turbo_sim):
     was_pregnant = turbo_sim.is_pregnant()
     result = original(helper, actor_id, turbo_sim)
     try:
+        if was_pregnant:
+            _late_woohoo(turbo_sim.get_sim_info())
         conceived, partner = result[0], result[4]
         if was_pregnant and conceived and partner is not None:
             # Its own roll already passed, birth control and fertility included.
@@ -95,7 +106,7 @@ def _after_ww(original, helper, actor_id, turbo_sim):
     return result
 
 
-def _connect_ww(_manager):
+def _connect_ww():
     global status
     module = sys.modules.get(WW_HELPER)
     if module is None:
@@ -108,4 +119,4 @@ def _connect_ww(_manager):
 
 
 run_after(SuperInteraction, '_post_perform', _after_interaction)
-services.get_instance_manager(Types.INTERACTION).add_on_load_complete(_connect_ww)
+when_loaded(Types.INTERACTION, _connect_ww)

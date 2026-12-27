@@ -24,6 +24,8 @@ HIPS_AT_TERM = 0.6
 STEP = 0.05
 # One step back every this many hours after birth: about five days.
 FADE_HOURS = 12
+# Shares of the growth at which she notices it: three times a pregnancy.
+NOTICED_AT = (0.4, 0.7, 1.0)
 
 
 def _in_steps(amount):
@@ -39,6 +41,14 @@ def targets(age):
         # Starts late in the first trimester.
         HIPS: _in_steps(HIPS_AT_TERM * max(age - 0.25, 0.0) / 0.75),
     }
+
+
+def noticed(before, after):
+    """Which parts just grew enough for her to feel it: 'chest', 'hips'."""
+    return [name for name, key, full in (('chest', CHEST, CHEST_AT_TERM),
+                                         ('hips', HIPS, HIPS_AT_TERM))
+            if any(before.get(key, 0.0) < _in_steps(full * share) <= after.get(key, 0.0)
+                   for share in NOTICED_AT)]
 
 
 def next_amounts(current, age, hour):

@@ -22,6 +22,26 @@ def kinds_of_food(names):
     return found
 
 
+def felt(found, babies):
+    """The mother's one good and one bad feeling now, as (type, 'care' or 'harm').
+
+    babies lists the occult types of each baby, empty for a human one. The
+    strongest need speaks, and an occult one before an ordinary one.
+    """
+    best = {}
+    for occults in babies:
+        rates = {kind: (rate, 'human') for kind, rate in RATES.items()}
+        for occult in occults:
+            rates.update((kind, (rate, occult.lower()))
+                         for kind, rate in OCCULTS.get(occult, {}).items())
+        for kind in found:
+            rate, who = rates.get(kind, (0, None))
+            if rate:
+                side = 'care' if rate > 0 else 'harm'
+                best[side] = max(best.get(side, (0, False, '')), (abs(rate), who != 'human', who))
+    return {(who, side) for side, (_, _, who) in best.items()}
+
+
 def change(found, step, occults=()):
     """One baby's change in size after a step of the pregnancy (1 is all of it).
 

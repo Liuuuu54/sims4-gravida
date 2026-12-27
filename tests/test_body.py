@@ -5,6 +5,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools', 'morph'))
 
+from gravida import body
 from gravida.body import CHEST, FADE_HOURS, HIPS, next_amounts, slider_id, targets
 
 
@@ -41,6 +42,20 @@ class BodyTests(unittest.TestCase):
     def test_slider_ids_match_the_package(self):
         self.assertEqual(slider_id('yfBelly_Big_Shape'), slider_id('YFBELLY_big_shape'))
         self.assertEqual((CHEST, HIPS), (0x375948E94D9C1B07, 0x0EEA3B1F3C0811BA))
+
+
+    def test_growth_is_noticed_three_times_and_fading_never(self):
+        amounts, felt = {}, []
+        for hour in range(73):
+            after = next_amounts(amounts, hour / 72, hour)
+            felt += [(part, hour) for part in body.noticed(amounts, after)]
+            amounts = after
+        self.assertEqual([p for p, _ in felt].count('chest'), 3)
+        self.assertEqual([p for p, _ in felt].count('hips'), 3)
+        for hour in range(200):
+            after = next_amounts(amounts, None, hour)
+            self.assertEqual(body.noticed(amounts, after), [])
+            amounts = after
 
 
 if __name__ == '__main__':

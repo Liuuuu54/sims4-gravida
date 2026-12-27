@@ -4,7 +4,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from gravida.care import change, conditions, kinds_of_food
+from gravida.care import change, conditions, kinds_of_food, felt
 from gravida.care_data import BUFFS, FOODS, OCCULTS, RATES
 from gravida.ledger import Fetus
 
@@ -13,7 +13,7 @@ PLACES = {'sunlight', 'night sky', 'full moon', 'water'}
 
 
 def live(found, hours, occults=(), **fetus):
-    fetus = Fetus(1, 0, 1, False, size=1.0, **fetus)
+    fetus = Fetus(1, 0, 1, False, natural=1.0, **fetus)
     for _ in range(hours):
         fetus.care(change(found, HOUR, occults))
     return fetus.size
@@ -69,6 +69,25 @@ class CareTests(unittest.TestCase):
         self.assertEqual(change({'drinking'}, 0), 0)
         self.assertEqual(change({'drinking'}, -1), 0)
         self.assertEqual(change({'drinking'}, 1), change({'drinking'}, 0.05))
+
+
+
+class FeelingTests(unittest.TestCase):
+    def test_each_baby_speaks_for_itself(self):
+        self.assertEqual(felt({'sunlight'}, [[]]), set())
+        self.assertEqual(felt({'sunlight'}, [['VAMPIRE'], ['FAIRY']]),
+                         {('vampire', 'harm'), ('fairy', 'care')})
+
+    def test_only_the_strongest_of_each(self):
+        self.assertEqual(felt({'rest', 'plasma', 'drinking', 'caffeine'}, [[], ['VAMPIRE']]),
+                         {('vampire', 'care'), ('human', 'harm')})
+        self.assertEqual(felt({'heat'}, [['MERMAID']]), {('mermaid', 'harm')})
+
+    def test_every_occult_has_both(self):
+        for occult, rates in OCCULTS.items():
+            for kind, rate in rates.items():
+                side = 'care' if rate > 0 else 'harm'
+                self.assertEqual(felt({kind}, [[occult]]), {(occult.lower(), side)})
 
 
 if __name__ == '__main__':

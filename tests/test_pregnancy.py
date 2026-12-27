@@ -1,0 +1,152 @@
+"""Live whole pregnancies hour by hour, with stand-ins for the game."""
+import os
+import sys
+import unittest
+from unittest import mock
+
+ROOT = os.path.join(os.path.dirname(__file__), '..')
+sys.path.insert(0, os.path.join(ROOT, 'src'))
+
+GAME = ('services', 'sims4', 'sims4.log', 'sims4.math', 'sims4.resources', 'terrain',
+        'interactions', 'interactions.base', 'interactions.base.super_interaction',
+        'interactions.utils', 'interactions.utils.pregnancy_interactions', 'lunar_cycle',
+        'lunar_cycle.lunar_cycle_enums', 'objects', 'objects.components',
+        'objects.components.types', 'sims', 'sims.occult', 'sims.occult.occult_enums',
+        'sims.occult.occult_tracker', 'sims.pregnancy', 'sims.pregnancy.pregnancy_enums',
+        'sims.pregnancy.pregnancy_tracker', 'sims.sim_info_types', 'sims.sim_spawner',
+        'sickness', 'sickness.sickness_service')
+OURS = ('gravida.pregnancy', 'gravida.moods', 'gravida.marks', 'gravida.hooks')
+with mock.patch.dict(sys.modules, {name: mock.MagicMock() for name in GAME}):
+    from gravida import pregnancy
+for name in OURS:
+    sys.modules.pop(name, None)
+
+from gravida.ledger import Fetus, Ledger  # noqa: E402
+
+HOUR = 100 / 72
+
+
+class Stat:
+    max_value = 100
+
+    def __init__(self, value):
+        self.value = value
+
+    def get_value(self):
+        return self.value
+
+    def set_value(self, value):
+        self.value = value
+
+
+class Mother:
+    is_human, age, species, is_pregnant = True, 5, 1, True
+
+    def __init__(self, start, *babies):
+        self.stat = Stat(start * 100)
+        tracker = self.pregnancy_tracker = mock.MagicMock()
+        tracker.is_pregnant = True
+        tracker.PREGNANCY_COMMODITY_MAP = {1: 'pregnancy'}
+        tracker.gravida_ledger = self.ledger = Ledger(babies)
+        tracker.clear_pregnancy.side_effect = lambda: setattr(self, 'is_pregnant', False)
+
+    def get_tracker(self, _):
+        return self
+
+    def get_statistic(self, _):
+        return self.stat
+
+
+def baby(age, condition=0.0):
+    return Fetus(1, 0, 1, False, age=age, natural=1.0, condition=condition, resilience=1.0,
+                 sex_settled=True)
+
+
+class PregnancyTests(unittest.TestCase):
+    def live(self, mother, found, luck=1.0, until=97, **switches):
+        """Returns the moods in order, each once, and whether she grieved."""
+        settings = dict(pregnancy_loss=True, premature_births=True, overdue_births=True)
+        settings.update(switches)
+        seen, last = [], set()
+
+        def show(_, names=()):
+            last.clear()
+            last.update(names)
+            seen.extend(n for n in sorted(names) if n not in seen)
+        with mock.patch.object(pregnancy, '_is_covered', return_value=True), \
+                mock.patch.object(pregnancy.settings, 'get', settings.get), \
+                mock.patch.object(pregnancy, 'care_conditions', return_value=set(found)), \
+                mock.patch.object(pregnancy.random, 'random', return_value=luck), \
+                mock.patch.object(pregnancy, 'occult_names', return_value=[]), \
+                mock.patch.object(Ledger, 'is_outdated', return_value=False), \
+                mock.patch.object(pregnancy.moods, 'show', show), \
+                mock.patch.object(pregnancy.moods, 'feel') as grieve:
+            pregnancy.update_care(mother)
+            for _ in range(100):
+                if not mother.is_pregnant or mother.stat.value >= until:
+                    break
+                mother.stat.value += HOUR
+                pregnancy.update_care(mother)
+            else:
+                self.fail('she never goes into labor')
+        self.last_moods = last
+        return seen, grieve.called
+
+    def test_an_ordinary_pregnancy_ends_on_time(self):
+        mother = Mother(0.5, baby(0.5))
+        moods, grieved = self.live(mother, ())
+        self.assertEqual((moods, grieved), ([], False))
+        self.assertAlmostEqual(mother.ledger.oldest_age, 0.98, delta=0.015)
+
+    def test_good_care_keeps_them_in_until_the_younger_one_is_ready(self):
+        mother = Mother(0.5, baby(0.5), baby(0.2))
+        moods, _ = self.live(mother, ['good meal', 'sleep'])
+        self.assertEqual(moods, ['human_care', 'overdue'])
+        self.assertEqual(self.last_moods, set())  # nothing once labor began
+        self.assertFalse(mother.ledger.fetuses[1].is_premature)
+        self.assertTrue(1.04 < mother.ledger.oldest_age <= 1.12)
+        ages = [f.age for f in mother.ledger.fetuses]
+        self.assertAlmostEqual(ages[0] - ages[1], 0.3)
+
+    def test_holding_labor_survives_saving(self):
+        mother = Mother(0.95, baby(1.03, 0.05))
+        self.live(mother, ())
+        self.assertAlmostEqual(mother.ledger.oldest_age, 1.05, delta=0.03)
+
+    def test_overdue_can_be_switched_off(self):
+        mother = Mother(0.5, baby(0.5, 0.1))
+        self.live(mother, (), overdue_births=False)
+        self.assertLess(mother.ledger.oldest_age, 1.0)
+
+    def test_loss_ends_a_single_pregnancy(self):
+        mother = Mother(0.4, baby(0.4, -0.06))
+        moods, grieved = self.live(mother, ['drinking', 'starving'], luck=0.0)
+        self.assertIn('near_loss', moods)
+        self.assertTrue(grieved)
+        self.assertFalse(mother.is_pregnant)
+
+    def test_only_the_harmed_one_is_lost(self):
+        mother = Mother(0.4, baby(0.4, 0.05), baby(0.4, -0.09))
+        _, grieved = self.live(mother, ['drinking'], luck=0.0, until=50)
+        self.assertTrue(grieved and mother.is_pregnant)
+        self.assertEqual([f.lost for f in mother.ledger.fetuses], [False, True])
+
+    def test_no_loss_when_switched_off_or_when_care_improves(self):
+        for found, switch in ((['drinking'], False), (['good meal'], True)):
+            mother = Mother(0.4, baby(0.4, -0.12))
+            _, grieved = self.live(mother, found, luck=0.0, until=55, pregnancy_loss=switch)
+            self.assertFalse(grieved or mother.ledger.fetuses[0].lost)
+
+    def test_early_labor_and_its_stillborn_sibling(self):
+        mother = Mother(0.65, baby(0.65, -0.1), baby(0.4))
+        moods, _ = self.live(mother, (), luck=0.0)
+        self.assertIn('near_labor', moods)
+        self.assertTrue(mother.ledger.in_labor)
+        with mock.patch.object(pregnancy.settings, 'get', return_value=True):
+            self.assertEqual([pregnancy._is_born(f) for f in mother.ledger.fetuses], [True, False])
+        with mock.patch.object(pregnancy.settings, 'get', return_value=False):
+            self.assertTrue(all(map(pregnancy._is_born, mother.ledger.fetuses)))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -239,10 +239,12 @@ def _describe(sim_info):
     lines = []
     for fetus in ledger.fetuses:
         father = services.sim_info_manager().get(fetus.father_id)
-        lines.append('{} {} father {} age {:.3f} size {:.3f} seed {} conceived {:.1f} occult {}'.format(
+        lines.append('{} {} father {} age {:.3f} size {:.3f} care {:+.3f}{} '
+                     'seed {} conceived {:.1f} occult {}'.format(
             'extra' if fetus.extra else 'first', 'boy' if fetus.is_male else 'girl',
             father.first_name if father else fetus.father_id, fetus.age, fetus.size,
-            fetus.seed, fetus.conceived_at, fetus.occult))
+            fetus.condition, ' LOST' if fetus.lost else '', fetus.seed, fetus.conceived_at, fetus.occult))
+    lines.append('overdue {} in labor {}'.format(ledger.overdue, ledger.in_labor))
     lines.append('belly wanted {:.3f} shown {:.3f}'.format(
         ledger.belly(), sim_info.pregnancy_progress or 0))
     return lines
@@ -460,6 +462,83 @@ def _eat(name, really, output, _connection):
     return _log(lines, output)
 
 
+def _moods(name, output, _connection):
+    """Show the active Sim's moods from Gravida, or give her one until the next hour."""
+    from gravida import moods
+    sim_info = _active_sim_info(_connection)
+    if name in moods.PASSING:
+        moods.feel(sim_info, name)
+    elif name:
+        moods.show(sim_info, {name})
+    lines = []
+    for each in moods.MOODS + moods.PASSING:
+        buff = moods.mood_buff(each)
+        if buff is None or sim_info.has_buff(buff):
+            stat = sim_info.get_statistic(buff.commodity, add=False) if buff and buff.commodity else None
+            lines.append('{} {}{}'.format(
+                each, 'is not installed' if buff is None else 'active',
+                '' if stat is None else ', {:.0f} minutes left'.format(stat.get_value())))
+    lines.append('mood {}'.format(sim_info.get_mood().__name__))
+    return _log(lines, output)
+
+
+def _pandasama(output, _connection):
+    """Would the active Sim get each trait of Pandasama with our switches on and off?"""
+    from gravida import pandasama, settings
+    from sims4.resources import Types
+    tracker = _active_sim_info(_connection).trait_tracker
+    settings.get('pregnancy_loss')
+    before, lines = dict(settings._values), []
+    try:
+        for key, switch in pandasama.SWITCHES.items():
+            trait = services.get_instance_manager(Types.TRAIT).get(key)
+            answers = []
+            for value in (True, False):
+                settings._values[switch] = value
+                answers.append(trait is not None and tracker.can_add_trait(trait))
+            lines.append('{}: on {}, off {}'.format(trait, *answers))
+    finally:
+        settings._values.update(before)
+    return _log(lines, output)
+
+
+def _labor(output, _connection):
+    """Start early labor now, whatever the odds."""
+    from gravida import pregnancy
+    sim_info = _active_sim_info(_connection)
+    started = pregnancy.risk_early_labor(sim_info, 1.1)
+    return _log(['early labor {}'.format(started)] + _describe(sim_info), output)
+
+
+def _marks(name, mark, output, _connection):
+    """Show a Sim's birth trait and its effects, or give them one first."""
+    from gravida import marks
+    from sims4.resources import Types
+    sim_info = _named(name)
+    if mark:
+        lines = ['added {}'.format(sim_info.add_trait(marks.birth_trait(mark)))]
+    else:
+        lines = []
+    stats = services.get_instance_manager(Types.STATISTIC)
+    for kind in marks.TRAITS:
+        trait = marks.birth_trait(kind)
+        if sim_info.has_trait(trait):
+            for buff in trait.buffs:
+                lines.append('{} active {}'.format(
+                    buff.buff_type, sim_info.has_buff(buff.buff_type)))
+                if not sim_info.has_buff(buff.buff_type):
+                    lines.append('adding: {}'.format(sim_info.add_buff(buff.buff_type)))
+    for kind in marks.TRAITS:
+        lines.append('{} {}'.format(kind, marks.has_mark(sim_info, kind)))
+    for key in (16656, 16654, 16659, 16720):
+        stat = sim_info.get_statistic(stats.get(key))
+        if stat is not None:
+            lines.append('{} decay x{} skill x{}'.format(
+                type(stat).__name__, stat.get_decay_rate_modifier(),
+                getattr(stat, '_statistic_multiplier_increase', '?')))
+    return _log(lines, output)
+
+
 def _babies(output, _connection):
     """List the active Sim's children: parents, occult, traits, relationship."""
     mother = _active_sim_info(_connection)
@@ -474,7 +553,7 @@ def _babies(output, _connection):
             [p.first_name if p else None for p in parents], info.occult_types,
             info.household is mother.household,
             ' '.join(t.__name__ for t in info.trait_tracker.equipped_traits
-                     if 'ccult' in t.__name__ or 'ersonality' in str(t.trait_type)
+                     if 'ccult' in t.__name__ or 'Gravida' in t.__name__ or 'ersonality' in str(t.trait_type)
                      or 'ERSONALITY' in str(t.trait_type))))
         for other in parents:
             if other is not None:
@@ -772,6 +851,26 @@ def gravida_care(kinds: str = 'now', hours: int = 0, _connection=None):
 @sims4.commands.Command('gravida.eat', command_type=_LIVE)
 def gravida_eat(name: str = '', really: bool = False, _connection=None):
     return _run('gravida.eat', _eat, _connection, name, really)
+
+
+@sims4.commands.Command('gravida.moods', command_type=_LIVE)
+def gravida_moods(name: str = '', _connection=None):
+    return _run('gravida.moods', _moods, _connection, name)
+
+
+@sims4.commands.Command('gravida.pandasama', command_type=_LIVE)
+def gravida_pandasama(_connection=None):
+    return _run('gravida.pandasama', _pandasama, _connection)
+
+
+@sims4.commands.Command('gravida.labor', command_type=_LIVE)
+def gravida_labor(_connection=None):
+    return _run('gravida.labor', _labor, _connection)
+
+
+@sims4.commands.Command('gravida.marks', command_type=_LIVE)
+def gravida_marks(name: str = '', mark: str = '', _connection=None):
+    return _run('gravida.marks', _marks, _connection, name, mark)
 
 
 @sims4.commands.Command('gravida.babies', command_type=_LIVE)

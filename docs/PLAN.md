@@ -27,7 +27,7 @@ Turn pregnancy from a three-day wait into gameplay that varies:
 |---|---|---|
 | Checkups, ultrasound, gender reveal | Pandasama Childbirth | Nothing |
 | Labor, C-section, home birth, NICU, preterm emergencies | Pandasama Childbirth | Only supply correct baby data |
-| Pregnancy loss, stillbirth, lactation, holding babies, strollers | Pandasama Childbirth | Only clear our own data when a pregnancy ends |
+| Stillbirth scenes, lactation, holding babies, strollers | Pandasama Childbirth | Loss caused by harm is ours (off by default); clear our data when a pregnancy ends |
 | Prenatal stretches, squats, labor exercises | Pregnancy In Motion | Only make sure we don't block its interactions |
 | Pregnancy length, litter size and gender settings | MCCC | Respect its settings |
 | Diet, caffeine, chores and other prenatal rules | Responsible Pregnancy | Nothing |
@@ -66,7 +66,7 @@ All numbers are configurable defaults, to be settled after testing.
 
 - All babies are **always born together**, on the oldest fetus's due date.
 - A baby below 75% gestational age at birth is premature and gets a special trait. The trait has to change play, not just mood: for example slower early milestones that the child can catch up on. It must not repeat Pandasama's premature baby care.
-- Two switches in the settings: **pregnancy loss** and **premature birth**. Turned off, neither can happen because of this mod. Whether they can also hold back other mods, such as Pandasama's loss module, still has to be checked.
+- Three switches in the settings: **pregnancy loss** (off by default), **premature birth** and **overdue birth**. Turning off one of the first two also holds back Pandasama's own version: the mother never gets the trait that starts it, and nothing is saved.
 
 ### Belly size
 
@@ -124,9 +124,30 @@ What the mother does changes how the babies grow, and the body shows it. Nothing
 
 - The standard is our own. It reads the game's needs, buffs, food and surroundings, and no other mod.
 - WooHoo late in the third trimester has a small chance of starting labor early. It respects the premature birth switch.
-- Pregnancy loss stays with Pandasama.
+- Loss, early and late labor are described below.
 - Built so far: once per Sim hour, what the mother is going through moves each baby's size between 0.90 and 1.12, and the belly with it. The amount follows the progress of the pregnancy, not hours, so longer pregnancies stay balanced. Checked in game: plasma, meat and seafood, drinking, sunlight, night, water, hunger and filth are recognised, and ten hours of sunlight shrank a vampire baby but not her human brother. The other occult rules have only been checked outside the game.
-- Not built yet: what size does at birth (traits), birth weight, due date, premature birth and late WooHoo. Overeating needs its own rule only if the game's own weight gain turns out not to be enough.
+- Checked in game: birth traits on adults and newborns, losing one baby and then the last one, early labor with a stillborn sibling, overdue labor, moods, saving and loading, and holding back Pandasama. Labor and loss were brought on with test commands; a whole pregnancy played by hand is still to come. Each baby gets at most one trait, judged by how care changed it and not by its natural size: **robust** (needs drop slower, skills come faster), **frail** (tires, hungers and falls ill more easily until exercise makes up for it) or **premature** (slower skills until the teen years).
+- The switches are in `gravida_settings.json`, written next to the mod on the first run. A window in the game was tried and taken out again.
+- Not built yet: birth weight. Overeating needs its own rule only if the game's own weight gain turns out not to be enough.
+
+### Loss, early labor and overdue birth
+
+| | When | Cause | Result |
+|---|---|---|---|
+| Loss | After the first trimester, while that baby is younger than 55% | Long, serious harm. A warning mood comes first, and only harm after it can cause the loss | Only that baby is lost; a single pregnancy ends |
+| Early labor | 70% to 95% | The worst baby is badly harmed, more likely the worse it is; from 85% also 5% per WooHoo | All are born together. A baby below 55% is stillborn, below 75% premature |
+| Overdue | Up to about 110% | Every baby is well kept | Labor waits about 7 hours, up to 11 when a younger baby would still be premature |
+
+With the loss switch off, babies below 55% are born premature instead.
+
+### Moods
+
+There is no panel, so the mother's moods tell how the babies are doing. Percentages and weeks are never shown.
+
+- Fourteen for care and harm: ordinary and one pair for each of the six occults. They hint at the baby's type without naming it, and show only while something really counts, at most one good and one bad.
+- One warning at a time: near a loss, near early labor, or overdue.
+- Grief for two days after a loss or a stillbirth.
+- Chest and hips: a passing mood of four hours, three times a pregnancy each, when they have visibly grown.
 - The list of buffs, foods and occult rules is in `src/gravida/care_data.py`.
 
 ### Hips and chest
@@ -175,6 +196,7 @@ At most two differences per occult, and each must pass the no-mood-only rule. Ne
 
 - Opened by the player, never by itself. Lists each fetus: age, size, condition and needs.
 - Father and occult type stay unknown until a checkup or test reveals them.
+- Postponed. Never speaks of weeks: a pregnancy here lasts about three days.
 - Starts as one of the game's own dialogs. A custom interface breaks easily with game updates.
 
 ## 4. Technical design
@@ -264,7 +286,7 @@ Each phase must pass before the next one starts. Always test in a separate save.
 
 ### Phase 4: Compatibility and settings
 - Add MCCC, WickedWhims, Pandasama and Pregnancy In Motion one at a time.
-- In-game settings menu, including the pregnancy loss and premature birth switches, in English with a Traditional Chinese translation.
+- Settings file with the pregnancy loss and premature birth switches. Texts in English with a Traditional Chinese translation. An in-game menu can come later.
 - Done when: every combination goes from conception to birth with the right number of babies and the right fathers. Then release **v1.0**.
 
 ### Phase 5: Prenatal care and occult pregnancies (v1.1)

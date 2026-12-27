@@ -8,8 +8,10 @@ from sims.sim_info_base_wrapper import SimInfoBaseWrapper
 from sims.sim_info_types import Age
 from zone import Zone
 
-from gravida.body import CHEST, HIPS, next_amounts
+from gravida import moods, settings
+from gravida.body import CHEST, HIPS, next_amounts, noticed
 from gravida.hooks import run_after
+from gravida.marks import outgrow
 from gravida.pregnancy import gestational_age, update_belly, update_care
 
 logger = sims4.log.Logger('Gravida')
@@ -72,6 +74,8 @@ def update(sim_info, hour):
     if amounts == current:
         return False
     set_amounts(sim_info, amounts)
+    for part in noticed(current, amounts):
+        moods.feel(sim_info, part)
     return True
 
 
@@ -82,6 +86,7 @@ def _update_all(_=None):
     for sim in list(services.sim_info_manager().instanced_sims_gen()):
         try:
             update_care(sim.sim_info)
+            outgrow(sim.sim_info)
             changed += update(sim.sim_info, hour) | update_belly(sim.sim_info)
         except Exception as error:
             failures.append(repr(error))
@@ -92,6 +97,7 @@ def _update_all(_=None):
 
 def _start(_zone):
     global _alarm
+    settings.get('premature_births')  # writes the settings file on the first run
     if _alarm is not None:
         _alarm.cancel()
     _alarm = alarms.add_alarm(_owner, clock.interval_in_sim_hours(1), _update_all, repeating=True)

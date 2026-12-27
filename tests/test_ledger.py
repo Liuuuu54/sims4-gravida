@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from gravida.ledger import LARGEST, MAX_FETUSES, SMALLEST, Fetus, Ledger
+from gravida.ledger import BEST, LARGEST, MAX_FETUSES, SMALLEST, WORST, Fetus, Ledger
 
 
 def pregnancy(*ages, size=1.0):
@@ -68,7 +68,29 @@ class GrowthTests(unittest.TestCase):
         self.assertGreater(tough.size, fragile.size)
         tough.care(9)
         fragile.care(-9)
-        self.assertEqual((tough.size, fragile.size), (LARGEST, SMALLEST))
+        self.assertEqual((tough.condition, fragile.condition), (BEST, WORST))
+        self.assertTrue(SMALLEST <= fragile.size < tough.size <= LARGEST)
+
+    def test_small_babies_can_be_harmed_as_much_as_big_ones(self):
+        small, big = (Fetus(1, 0, 1, False, natural=n, resilience=1) for n in (0.96, 1.05))
+        for fetus in (small, big):
+            fetus.care(-0.12)
+        self.assertAlmostEqual(small.condition, big.condition)
+        self.assertEqual(small.size, SMALLEST)
+
+    def test_saves_from_before_the_condition(self):
+        old = {'father_id': 1, 'conceived_at': 0, 'seed': 1, 'is_male': False,
+               'natural': 1.0, 'size': 0.95}
+        self.assertAlmostEqual(Ledger.from_data([old]).fetuses[0].condition, -0.05)
+
+    def test_a_lost_baby_stays_on_record_only(self):
+        ledger = pregnancy(0.5, 0.4)
+        ledger.fetuses[0].lost = True
+        ledger = Ledger.from_data(ledger.to_data())
+        ledger.grow_to(0.6)
+        self.assertAlmostEqual(ledger.oldest_age, 0.6)
+        self.assertAlmostEqual(ledger.oldest_living_age, 0.5)
+        self.assertAlmostEqual(ledger.belly(), 0.5)
 
     def test_a_late_fetus_is_premature_at_birth(self):
         ledger = pregnancy(0.3, 0.0)
@@ -135,6 +157,16 @@ class GameSyncTests(unittest.TestCase):
         self.assertEqual(ledger.inherit(twins[0], [8]), [8])
         self.assertEqual(ledger.inherit(twins[1], [7]), [8])
         self.assertEqual(ledger.inherit(twins[0], [6]), [8])  # never rolled again
+
+    def test_a_full_household_forgets_nobody(self):
+        ledger = Ledger()
+        ledger.sync_first([(1, True), (2, False)], 1, 0, game_seed=50)
+        self.assertEqual(ledger.sync_first([], 1, 0, game_seed=50, is_full=True), [])
+        self.assertEqual([f.seed for f in ledger.fetuses], [1, 2])
+        ledger.sync_first([(2, False)], 1, 0, game_seed=50, is_full=True)
+        self.assertEqual({f.seed for f in ledger.fetuses}, {1, 2})
+        ledger.sync_first([(3, True)], 1, 0, game_seed=60, is_full=True)  # a reroll
+        self.assertEqual([f.seed for f in ledger.fetuses], [3])
 
     def test_grow_to_keeps_the_gap(self):
         ledger = Ledger()

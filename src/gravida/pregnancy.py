@@ -25,12 +25,17 @@ from sims4.math import MAX_UINT32
 from sims4.resources import Types
 from terrain import get_water_depth
 
-from gravida.care import change, conditions, kinds_of_food
+from gravida import moods, settings
+from gravida.birth import (early_labor_chance, holds_labor, is_stillborn, loss_chance,
+                           nears_early_labor, nears_loss, outcome)
+from gravida.care import change, conditions, felt, kinds_of_food
 from gravida.care_data import MEAL_HOURS
 from gravida.hooks import replace, run_after
 from gravida.ledger import MAX_BELLY, Ledger
+from gravida.marks import birth_trait
 
 logger = sims4.log.Logger('Gravida')
+LABOR_BEGINS, LABOR = 0.97, 0.975  # of the game's pregnancy
 TERM_HOURS = 72  # only used to date pregnancies that began without the mod
 
 
@@ -42,13 +47,18 @@ def now():
     return services.time_service().sim_now.absolute_hours()
 
 
+def _game_pregnancy(sim_info):
+    """The game's own measure of the pregnancy, or None."""
+    commodity = sim_info.pregnancy_tracker.PREGNANCY_COMMODITY_MAP.get(sim_info.species)
+    tracker = sim_info.get_tracker(commodity) if commodity is not None else None
+    return tracker.get_statistic(commodity) if tracker is not None else None
+
+
 def gestational_age(sim_info):
     """0 to 1, or None when the Sim is not pregnant."""
     if not sim_info.is_pregnant:
         return None
-    commodity = sim_info.pregnancy_tracker.PREGNANCY_COMMODITY_MAP.get(sim_info.species)
-    tracker = sim_info.get_tracker(commodity) if commodity is not None else None
-    stat = tracker.get_statistic(commodity) if tracker is not None else None
+    stat = _game_pregnancy(sim_info)
     return stat.get_value() / stat.max_value if stat is not None else 0.0
 
 
@@ -70,7 +80,10 @@ def get_ledger(sim_info):
         tracker.gravida_ledger = Ledger()
         _sync(tracker)
     ledger = tracker.gravida_ledger
-    ledger.grow_to(gestational_age(sim_info) or 0.0)
+    age = gestational_age(sim_info) or 0.0
+    if ledger.overdue is None:
+        ledger.overdue = 0.0 if ledger.in_labor else max(ledger.oldest_age - age, 0.0)
+    ledger.grow_to(age + ledger.overdue)
     settling = ledger.unsettled()
     # MC Command Center picks a new seed after every conception.
     if settling or ledger.is_outdated(tracker._seed):
@@ -88,7 +101,7 @@ def conceive(mother, father, origin=PregnancyOrigin.DEFAULT, identical=1):
     if ledger is None:
         return []
     reserved = mother.pregnancy_tracker.offspring_count
-    room = mother.household.free_slot_count + reserved - len(ledger.fetuses)
+    room = mother.household.free_slot_count + reserved - len(ledger.living)
     if room < identical:
         return []
     seed = random.randint(1, MAX_UINT32)
@@ -147,6 +160,11 @@ def _attach(ledger, data, fetus):
         data.last_name = SimSpawner.get_last_name(data.last_name, gender, data.species)
 
 
+def _is_born(fetus):
+    """Lost and stillborn babies stay in the ledger but never become Sims."""
+    return not fetus.lost and not (settings.get('pregnancy_loss') and is_stillborn(fetus))
+
+
 def _create_with_extras(original, tracker):
     # The game counts its own earlier answer as used room; start clean instead.
     tracker._offspring_data = []
@@ -159,23 +177,34 @@ def _create_with_extras(original, tracker):
         return
     first = tracker._offspring_data
     try:
-        room = tracker._sim_info.household.free_slot_count + len(first)
-        babies = list(first)
+        free = tracker._sim_info.household.free_slot_count
+        room = free + len(first)
+        babies = []
         fetuses = ledger.sync_first(
             [(data.genetics, data.gender == Gender.MALE) for data in first],
             tracker.get_partner_id(),
             now() - (gestational_age(tracker._sim_info) or 0.0) * TERM_HOURS,
-            tracker._seed)
+            tracker._seed, is_full=free <= 0)
         for data, fetus in zip(first, fetuses):
             _attach(ledger, data, fetus)
-        for fetus in [f for f in ledger.fetuses if f.extra][:max(room - len(first), 0)]:
+            if _is_born(fetus):
+                babies.append(data)
+        extras = [f for f in ledger.fetuses if f.extra and _is_born(f)]
+        for fetus in extras[:max(room - len(babies), 0)]:
             for data in _roll(tracker, fetus):
                 _attach(ledger, data, fetus)
                 babies.append(data)
-        tracker._offspring_data = babies
+        tracker._offspring_data = babies or first  # the game needs at least one
     except Exception:
         tracker._offspring_data = first
         logger.exception('Could not add the extra babies')
+
+
+def _mark(baby, fetus):
+    mark = outcome(fetus, settings.get('premature_births'))
+    trait = birth_trait(mark) if mark else None
+    if trait is not None:
+        baby.add_trait(trait)
 
 
 def _create_sim_info(original, tracker, offspring_data):
@@ -188,6 +217,13 @@ def _create_sim_info(original, tracker, offspring_data):
     else:
         baby = original(tracker, offspring_data)
     tracker.gravida_born[baby.sim_id] = fetus
+    try:
+        _mark(baby, fetus)
+        if len(tracker.gravida_born) == 1 and any(
+                not f.lost and not _is_born(f) for f in tracker.gravida_ledger.fetuses):
+            moods.feel(tracker._sim_info, 'grief')
+    except Exception:
+        logger.exception('Could not finish the birth')
     return baby
 
 
@@ -289,7 +325,7 @@ def care_conditions(sim_info):
     return conditions(buffs, _recent_foods(sim_info), _places(sim_info))
 
 
-def _occult_names(fetus):
+def occult_names(fetus):
     return [kind.name for kind in OccultType if (fetus.occult or 0) & kind]
 
 
@@ -297,14 +333,72 @@ def update_care(sim_info):
     """Let the time since the last call change the babies. Call it hourly."""
     ledger = get_ledger(sim_info)
     if ledger is None:
+        moods.show(sim_info)
         return
     age = gestational_age(sim_info)
     # Not saved: after loading, counting starts again from the current age.
     before, ledger.cared_until = getattr(ledger, 'cared_until', age), age
-    if age > before:
-        found = care_conditions(sim_info)
-        for fetus in ledger.fetuses:
-            fetus.care(change(found, age - before, _occult_names(fetus)))
+    found = care_conditions(sim_info)
+    if age > before and not ledger.in_labor:
+        _care_and_loss(sim_info, ledger, found, age - before)
+        if not sim_info.is_pregnant:
+            moods.show(sim_info)
+            return
+        if not risk_early_labor(sim_info, early_labor_chance(ledger, age - before)):
+            _hold_labor(sim_info, ledger, age, age - before)
+    in_labor = ledger.in_labor or gestational_age(sim_info) >= LABOR_BEGINS
+    moods.show(sim_info, () if in_labor else _moods(ledger, found))
+
+
+def _care_and_loss(sim_info, ledger, found, step):
+    lost = False
+    for fetus in ledger.living:
+        amount = change(found, step, occult_names(fetus))
+        fetus.care(amount)
+        if (amount < 0 and settings.get('pregnancy_loss')
+                and random.random() < loss_chance(ledger, fetus, step)):
+            fetus.lost = lost = True
+        fetus.warned = nears_loss(fetus)
+    if lost:
+        if not ledger.living:
+            sim_info.pregnancy_tracker.clear_pregnancy()
+        moods.feel(sim_info, 'grief')
+
+
+def _moods(ledger, found):
+    """Her feelings about what she does now, and at most one warning."""
+    names = {'{}_{}'.format(*pair)
+             for pair in felt(found, [occult_names(f) for f in ledger.living])}
+    if settings.get('pregnancy_loss') and any(map(nears_loss, ledger.living)):
+        names.add('near_loss')
+    elif settings.get('premature_births') and nears_early_labor(ledger):
+        names.add('near_labor')
+    elif ledger.overdue:
+        names.add('overdue')
+    return names
+
+
+def _hold_labor(sim_info, ledger, age, step):
+    """Keep the game just short of labor while well kept babies grow on."""
+    # Act early: she must not reach labor before the next hourly call.
+    if not LABOR_BEGINS - 2.5 * step <= age < LABOR_BEGINS or step > 0.1:
+        return
+    if settings.get('overdue_births') and holds_labor(ledger):
+        stat = _game_pregnancy(sim_info)
+        stat.set_value(stat.max_value * (age - step))
+        ledger.cared_until = age - step
+        ledger.overdue += step
+
+
+def risk_early_labor(sim_info, chance):
+    """Returns True when labor starts now."""
+    if not settings.get('premature_births') or random.random() >= chance:
+        return False
+    get_ledger(sim_info).start_early_labor()
+    stat = _game_pregnancy(sim_info)
+    stat.set_value(stat.max_value * LABOR)
+    update_belly(sim_info)  # the game shows a full term belly in labor
+    return True
 
 
 def update_belly(sim_info):

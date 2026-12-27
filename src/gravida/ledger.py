@@ -14,6 +14,8 @@ CHANCES = {'superfecundation': 0.30, 'superfetation': 0.05}
 CHANCE_AFTER_SUCCESS = 0.5  # each extra conception halves the next chance
 
 SMALLEST, LARGEST = 0.9, 1.12
+WORST, BEST = -0.15, 0.12  # what care can do, whatever the natural size
+MAX_AGE = 1.12  # overdue
 NATURAL_SPREAD = 0.04
 BOY_BONUS = 0.01
 RESILIENCE = (0.6, 1.4)  # share of harm that reaches the fetus: low is tough
@@ -32,16 +34,16 @@ def _clamp(value, low, high):
 
 class Fetus:
     FIELDS = ('father_id', 'conceived_at', 'seed', 'is_male', 'occult', 'origin',
-              'age', 'growth', 'size', 'resilience', 'twin_group', 'extra',
-              'sex_settled', 'game_seed', 'traits')
+              'age', 'growth', 'condition', 'resilience', 'twin_group', 'extra',
+              'sex_settled', 'game_seed', 'traits', 'natural', 'stopped', 'lost')
 
     def __init__(self, father_id, conceived_at, seed, is_male, occult=None, origin=None,
                  age=0.0, growth=1.0, size=None, resilience=None, twin_group=None,
                  extra=False, sex_settled=False, game_seed=None,
-                 traits=None):
+                 traits=None, natural=None, stopped=False, condition=None, lost=False):
         # Everything innate comes from the seed, so twins sharing it are alike.
         rng = random.Random(seed)
-        natural = 1 + rng.uniform(-NATURAL_SPREAD, NATURAL_SPREAD)
+        innate = 1 + rng.uniform(-NATURAL_SPREAD, NATURAL_SPREAD) + (BOY_BONUS if is_male else 0)
         toughness = rng.uniform(*RESILIENCE)
         self.father_id = father_id
         self.conceived_at = conceived_at
@@ -51,24 +53,34 @@ class Fetus:
         self.origin = origin
         self.age = age
         self.growth = growth
-        self.size = natural + (BOY_BONUS if is_male else 0) if size is None else size
+        self.natural = innate if natural is None else natural
+        if condition is None:  # older saves only have the size
+            condition = 0.0 if size is None else size - self.natural
+        self.condition = condition  # what care did: 0 is untouched
         self.resilience = toughness if resilience is None else resilience
         self.twin_group = twin_group
         self.extra = extra  # conceived after the game's own pregnancy began
         self.sex_settled = sex_settled
         self.game_seed = game_seed  # the whole pregnancy's, for the first conception
         self.traits = traits  # ids of what it inherits, such as being a vampire
+        self.stopped = stopped  # labor began early, so it grows no further
+        self.lost = lost  # kept as a record, so the game's own babies still match
+        self.warned = False  # not saved: the mother is warned again after loading
 
     def care(self, amount):
-        """Change size: positive for prenatal care, negative for harm."""
+        """Positive for prenatal care, negative for harm."""
         if amount < 0:
             amount *= self.resilience
-        self.size = _clamp(self.size + amount, SMALLEST, LARGEST)
+        self.condition = _clamp(self.condition + amount, WORST, BEST)
 
     def set_sex(self, is_male):
         """Diet can still change the sex in the first trimester, not later."""
         if not self.sex_settled:
             self.is_male = is_male
+
+    @property
+    def size(self):
+        return _clamp(self.natural + self.condition, SMALLEST, LARGEST)
 
     @property
     def is_premature(self):
@@ -78,16 +90,36 @@ class Fetus:
 class Ledger:
     def __init__(self, fetuses=()):
         self.fetuses = list(fetuses)
+        # How far they are past the game's own pregnancy, once labor is held back.
+        self.overdue = None
+
+    @property
+    def living(self):
+        return [f for f in self.fetuses if not f.lost]
 
     @property
     def oldest_age(self):
+        """The pregnancy's own age, even when the oldest fetus was lost."""
         return max((f.age for f in self.fetuses), default=0.0)
+
+    @property
+    def oldest_living_age(self):
+        return max((f.age for f in self.living), default=0.0)
+
+    @property
+    def in_labor(self):
+        return any(f.stopped for f in self.fetuses)
+
+    def start_early_labor(self):
+        """They all come out together, at the age they have now."""
+        for fetus in self.fetuses:
+            fetus.stopped = True
 
     def conception_kind(self, now):
         """What conceiving now would be, or None when it cannot happen."""
         if not self.fetuses:
             return 'first'
-        if len(self.fetuses) >= MAX_FETUSES:
+        if len(self.living) >= MAX_FETUSES:
             return None
         if now - min(f.conceived_at for f in self.fetuses) <= SAME_TIME_HOURS:
             return 'superfecundation'
@@ -106,7 +138,7 @@ class Ledger:
             return []
         # Conceived within a day of the first: counted as the same age.
         age = self.oldest_age if kind == 'superfecundation' else 0.0
-        count = min(identical, MAX_FETUSES - len(self.fetuses))
+        count = min(identical, MAX_FETUSES - len(self.living))
         group = seed if count > 1 else None
         added = [Fetus(father_id, now, seed, is_male, age=age, twin_group=group,
                        extra=kind != 'first', **details)
@@ -117,11 +149,11 @@ class Ledger:
     def grow(self, progress):
         """Advance by a share of a normal pregnancy, at each fetus's own speed."""
         for fetus in self.fetuses:
-            fetus.age = min(fetus.age + progress * fetus.growth, 1.0)
+            fetus.age = min(fetus.age + progress * fetus.growth, MAX_AGE)
 
     def grow_to(self, age):
         """Follow the game's pregnancy, which the oldest fetus sets."""
-        if self.fetuses and age > self.oldest_age:
+        if self.fetuses and not self.in_labor and age > self.oldest_age:
             self.grow(age - self.oldest_age)
 
     def unsettled(self):
@@ -149,10 +181,11 @@ class Ledger:
         first = self._first()
         return first is not None and first.game_seed != game_seed
 
-    def sync_first(self, babies, father_id, conceived_at, game_seed=None):
+    def sync_first(self, babies, father_id, conceived_at, game_seed=None, is_full=False):
         """Match the first conception to the game's own (seed, is_male) list.
 
-        Fetuses we already know keep their size and age.
+        Fetuses we already know keep their size and age. In a full household the
+        game leaves out babies it has no room for now; those are not forgotten.
         """
         known = [f for f in self.fetuses if not f.extra]
         extras = [f for f in self.fetuses if f.extra]
@@ -169,11 +202,12 @@ class Ledger:
                               twin_group=seed if seeds.count(seed) > 1 else None)
             fetus.game_seed = game_seed
             first.append(fetus)
-        self.fetuses = first + extras
+        left_out = [f for f in known if is_full and f.game_seed == game_seed]
+        self.fetuses = first + left_out + extras
         return first
 
     def belly(self):
-        parts = sorted((f.age * f.size for f in self.fetuses), reverse=True)
+        parts = sorted((f.age * f.size for f in self.living), reverse=True)
         if not parts:
             return 0.0
         return min(parts[0] + EXTRA_FETUS * sum(parts[1:3]), MAX_BELLY)
@@ -184,7 +218,8 @@ class Ledger:
     @classmethod
     def from_data(cls, data):
         # Ignore unknown fields so newer saves still load in older versions.
-        return cls(Fetus(**{k: v for k, v in item.items() if k in Fetus.FIELDS})
+        return cls(Fetus(**{k: v for k, v in item.items()
+                             if k in Fetus.FIELDS or k == 'size'})
                    for item in data)
 
     def to_numbers(self):
