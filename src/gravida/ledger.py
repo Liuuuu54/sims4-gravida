@@ -172,10 +172,6 @@ class Ledger:
         self.fetuses = first + extras
         return first
 
-    def care(self, amount):
-        for fetus in self.fetuses:
-            fetus.care(amount)
-
     def belly(self):
         parts = sorted((f.age * f.size for f in self.fetuses), reverse=True)
         if not parts:

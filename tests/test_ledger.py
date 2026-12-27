@@ -53,7 +53,8 @@ class GrowthTests(unittest.TestCase):
         ledger = Ledger()
         ledger.add(0, 1, 5, True, identical=2, occult='WEREWOLF')
         ledger.add(1, 2, 6, False)
-        ledger.care(-0.05)
+        for fetus in ledger.fetuses:
+            fetus.care(-0.05)
         ledger.grow(0.5)
         first, second, other = ledger.to_data()
         self.assertEqual(first, second)

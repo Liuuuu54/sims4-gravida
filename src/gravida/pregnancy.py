@@ -10,7 +10,11 @@ from contextlib import contextmanager
 
 import services
 import sims4.log
+from interactions.base.super_interaction import SuperInteraction
 from interactions.utils.pregnancy_interactions import DeliverBabySuperInteraction
+from lunar_cycle.lunar_cycle_enums import LunarPhaseType
+from objects.components.types import CONSUMABLE_COMPONENT
+from sims.occult.occult_enums import OccultType
 from sims.occult.occult_tracker import OccultTracker
 from sims.pregnancy import pregnancy_client_mixin
 from sims.pregnancy.pregnancy_enums import PregnancyOrigin
@@ -19,9 +23,10 @@ from sims.sim_info_types import Age, Gender
 from sims.sim_spawner import SimSpawner
 from sims4.math import MAX_UINT32
 from sims4.resources import Types
+from terrain import get_water_depth
 
-from gravida.care import change, conditions
-from gravida.care_data import TRACKERS
+from gravida.care import change, conditions, kinds_of_food
+from gravida.care_data import MEAL_HOURS
 from gravida.hooks import replace, run_after
 from gravida.ledger import MAX_BELLY, Ledger
 
@@ -223,18 +228,69 @@ def _start_ledger(tracker):
     get_ledger(tracker._sim_info)
 
 
+_meals = {}  # Sim id: [(hour, kinds)]. Not saved: a meal only counts for hours.
+
+
+def _food_names(food):
+    names = [type(food).__name__]
+    process = food.get_crafting_process() if hasattr(food, 'get_crafting_process') else None
+    recipe = process.get_order_or_recipe() if process is not None else None
+    if recipe is not None:
+        names.append(recipe.__name__)
+    return names
+
+
+def _after_eating(interaction):
+    sim, food = interaction.sim, interaction.target
+    sim_info = getattr(sim, 'sim_info', None)
+    if sim_info is None or not sim_info.is_pregnant or not _is_covered(sim_info):
+        return
+    if food is None or not hasattr(food, 'has_component'):
+        return
+    if food.has_component(CONSUMABLE_COMPONENT):
+        ate(sim_info, _food_names(food))
+
+
+def ate(sim_info, names):
+    kinds = kinds_of_food(names)
+    if kinds:
+        _meals.setdefault(sim_info.sim_id, []).append((now(), kinds))
+
+
+def _recent_foods(sim_info):
+    # Another save can be earlier than the meal, so compare both ways.
+    recent = [meal for meal in _meals.get(sim_info.sim_id, ())
+              if 0 <= now() - meal[0] < MEAL_HOURS]
+    _meals[sim_info.sim_id] = recent
+    return {kind for _, kinds in recent for kind in kinds}
+
+
+def _places(sim_info):
+    """What the world around her offers."""
+    sim, clock = sim_info.get_sim_instance(), services.time_service()
+    if sim is None:
+        return
+    if clock.is_in_sunlight(sim):
+        yield 'sunlight'
+    if sim.is_outside and not clock.is_day_time():
+        yield 'night sky'
+        if services.lunar_cycle_service().current_phase == LunarPhaseType.FULL_MOON:
+            yield 'full moon'
+    # Wading is enough, and pools do not count as depth.
+    position, level = sim.position, sim.location.level
+    if (get_water_depth(position.x, position.z, level) > 0
+            or sim.should_be_swimming_at_position(position, level)):
+        yield 'water'
+
+
 def care_conditions(sim_info):
-    """What the mother is going through now, as {kind: strength}."""
-    names = [buff.__name__ for buff in sim_info.Buffs.get_active_buff_types()]
-    manager = services.get_instance_manager(Types.STATISTIC)
-    values = {}
-    for key in {tracker[0] for tracker in TRACKERS}:
-        tuning = manager.get(key)
-        if tuning is not None:
-            tracker = sim_info.get_tracker(tuning)
-            stat = tracker.get_statistic(tuning) if tracker is not None else None
-            values[key] = stat.get_value() if stat is not None else 0
-    return conditions(names, values)
+    """The set of kinds the mother is going through now."""
+    buffs = [buff.__name__ for buff in sim_info.Buffs.get_active_buff_types()]
+    return conditions(buffs, _recent_foods(sim_info), _places(sim_info))
+
+
+def _occult_names(fetus):
+    return [kind.name for kind in OccultType if (fetus.occult or 0) & kind]
 
 
 def update_care(sim_info):
@@ -246,7 +302,9 @@ def update_care(sim_info):
     # Not saved: after loading, counting starts again from the current age.
     before, ledger.cared_until = getattr(ledger, 'cared_until', age), age
     if age > before:
-        ledger.care(change(care_conditions(sim_info), age - before))
+        found = care_conditions(sim_info)
+        for fetus in ledger.fetuses:
+            fetus.care(change(found, age - before, _occult_names(fetus)))
 
 
 def update_belly(sim_info):
@@ -274,3 +332,4 @@ replace(PregnancyTracker, 'save', _save)
 replace(PregnancyTracker, 'load', _load)
 run_after(PregnancyTracker, '_clear_pregnancy_data', _forget)
 replace(DeliverBabySuperInteraction, '_apply_inherited_loots', _apply_inherited_loots)
+run_after(SuperInteraction, '_post_perform', _after_eating)

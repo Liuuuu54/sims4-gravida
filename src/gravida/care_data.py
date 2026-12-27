@@ -1,10 +1,11 @@
 """What counts as prenatal care or harm. The only file that knows about packs.
 
-Buffs are matched by the start of their name, so a missing pack simply never
-matches and nothing here needs it.
+The standard is our own and reads no other mod. Buffs are matched by the start
+of their name, so a missing pack simply never matches.
 """
 
 # How much each kind changes a baby's size when it lasts the whole pregnancy.
+# These apply to every baby, unless its occult type below says otherwise.
 RATES = {
     'good meal': 0.08,
     'sleep': 0.06,
@@ -12,14 +13,14 @@ RATES = {
     'light exercise': 0.05,
     'drinking': -0.20,
     'smoking': -0.20,
-    'substances': -0.25,
     'caffeine': -0.05,
     'poor diet': -0.10,
     'hungry': -0.08,
     'starving': -0.25,
     'exhausted': -0.15,
     'strenuous exercise': -0.10,
-    'extreme temperature': -0.15,
+    'heat': -0.15,
+    'cold': -0.15,
     'toxins': -0.15,
 }
 
@@ -40,26 +41,78 @@ BUFFS = {
     'smoking': ('buff_Object_BubbleBlower_Use_', 'buff_Object_BubbleBlower_Using'),
     'caffeine': ('buff_Object_Coffee-Overload',),
     'poor diet': ('buff_Food_Cooking_0', 'buff_Food_Cooking_Ingredients_Bad'),
-    'hungry': ('Buff_Motives_Hunger_Hungry',),
-    'starving': ('Buff_Motives_Hunger_Starving',),
+    'hungry': ('Buff_Motives_Hunger_Hungry', 'buff_Motives_Vampire_Thirst_NeedToFeed'),
+    'starving': ('Buff_Motives_Hunger_Starving', 'buff_Motives_Vampire_Thirst_Parched',
+                 'buff_Motives_Vampire_Thirst_IrresistibleThirst'),
     'exhausted': ('Buff_Motives_Energy_Exhausted', 'Buff_NoSleep_24Hours'),
     'strenuous exercise': ('buff_Object_Fitness_VeryFatigued', 'buff_Object_Fitness-Sore'),
-    'extreme temperature': ('buff_Temperature_Freezing', 'buff_Temperature_Overheating',
-                            'buff_Temperature_Melting'),
+    'heat': ('buff_Temperature_Overheating', 'buff_Temperature_Melting'),
+    'cold': ('buff_Temperature_Freezing',),
     'toxins': ('buff_MoldSystem_Toxic_', 'buff_Object_ChemistryLab_ToxicFumes',
                'buff_FoodPoisoning_Active'),
+    # These only matter to some occult babies.
+    'garlic': ('Buffs_GarlicIrritation', 'buff_GarlicBraid_GarlicSickness'),
+    'water': ('Buffs_Swimming', 'Buff_Pool_Happy_RelaxingSwim', 'buff_Object_Bathtub',
+              'Buffs_MermaidicKelp'),
+    'dehydrated': ('Buffs_Dehydrated',),
+    'magic': ('buff_AtMagicHQ', 'Buffs_charged', 'buff_WitchOccult_Charge_1',
+              'Buffs_witchPotion', 'Buffs_spellBook'),
+    'wild magic': ('Buffs_overCharged', 'Buffs_dangerouslyCharged', 'buff_WitchOccult_Charge_2',
+                   'buff_WitchOccult_Charge_3', 'buff_MagicDuel_Lose', 'buff_Curses_Repulsiveness',
+                   'buff_Curses_MarkedForDeath', 'buff_Curses_NightStalker'),
+    'stars': ('Buff_RecentStargaze', 'Buff_ConstellationFormations',
+              'Buff_Object_Rocketship_ExploredSpace', 'Buff_Object_Rocketship_OrbitedMoon',
+              'Buff_Region_Generic_AlienWorld'),
+    'sickness': ('Buffs_Sick_', 'Buffs_Sickness', 'Buff_SicknessAncient'),
+    'nature': ('Buff_InspiredByNature', 'Buff_InvigoratedByNature', 'Buffs_Gardening',
+               'buff_ListeningNatureSounds', 'buff_CampingForest_Refreshed'),
+    'filth': ('Buffs_evilSmog', 'buff_Dust_State_Filthy', 'Buff_Motives_Hygiene_Filthy'),
 }
 
-# Responsible Pregnancy keeps its own count of these. When it is installed its
-# trackers replace our buffs: (tracker id, kind, value where it starts to
-# matter, value where it counts fully).
-TRACKERS = (
-    (10225413114014980059, 'drinking', 0, 10),
-    (16503675143666789381, 'substances', 0, 15),
-    (11656419752307762555, 'caffeine', 45, 98),
-    (10966401506789345715, 'good meal', 0, -100),
-    (10966401506789345715, 'poor diet', 20, 100),
-    (17463426845803572693, 'light exercise', 0, -100),
-    (17463426845803572693, 'strenuous exercise', 59, 100),
-    (9707750069586842005, 'toxins', 30, 90),
-)
+# What she ate or drank in the last hours, by parts of the names of the object
+# and its recipe. The game has no other sign of meat or fish we can read.
+MEAL_HOURS = 6
+FOODS = {
+    'plasma': ('plasma',),
+    'garlic': ('garlic',),
+    'wolfsbane': ('wolfsbane',),
+    'meat': ('steak', 'burger', 'hamburg', 'meat', 'bacon', 'ribs', 'sausage', 'chicken',
+             'turkey', 'beef', 'pork', 'hotdog', 'hamdinner', 'hamcheese', 'pepperoni', 'kebab',
+             'kabob', 'lamb', 'duck', 'crownroast', 'shaakroast'),
+    'seafood': ('fish', 'salmon', 'tuna', 'shrimp', 'lobster', 'crabcake', 'crablinguine',
+                'clam', 'caviar', 'ceviche', 'seafood', 'seaweed', 'kelp', 'pokebowl'),
+}
+NOT_MEAT = ('veg', 'tofu', 'faux', 'meatless', 'substitute', 'mealworm', 'mushroom', 'cakeham')
+
+# Where she is also counts: 'sunlight', 'night sky', 'full moon' and 'water'
+# come from the game's world instead of from buffs.
+
+# Each occult baby's own needs. They replace the numbers above for that baby
+# only, so twins can want different things from the same mother.
+OCCULTS = {
+    'VAMPIRE': {
+        'plasma': 0.12, 'night sky': 0.05, 'good meal': 0.03,
+        'sunlight': -0.15, 'garlic': -0.20, 'heat': -0.20,
+    },
+    'WEREWOLF': {
+        'meat': 0.10, 'full moon': 0.10, 'light exercise': 0.08, 'strenuous exercise': 0.04,
+        'wolfsbane': -0.25, 'hungry': -0.15, 'starving': -0.35,
+    },
+    'MERMAID': {
+        'water': 0.12, 'seafood': 0.06, 'cold': -0.05,
+        'heat': -0.25, 'dehydrated': -0.20,
+    },
+    'WITCH': {
+        'magic': 0.12,
+        'wild magic': -0.25, 'exhausted': -0.20,
+    },
+    'ALIEN': {
+        'stars': 0.12, 'night sky': 0.05,
+        'sickness': -0.25, 'toxins': -0.20,
+    },
+    'FAIRY': {
+        'nature': 0.12, 'sunlight': 0.05,
+        'filth': -0.20, 'toxins': -0.25,
+    },
+}
+

@@ -410,29 +410,53 @@ def _age(value, output, _connection):
     return _log(['age {}'.format(value)] + _describe(sim_info), output)
 
 
-def _care(buff_id, hours, output, _connection):
-    """Show what counts as care now, or live some hours with a buff or tracker."""
+def _care(kinds, hours, output, _connection):
+    """Show what counts as care now, or live some hours under given kinds.
+
+    kinds is separated by commas, with _ for spaces; 'now' uses the real ones.
+    """
     from gravida import pregnancy
-    from sims4.resources import Types
     sim_info = _active_sim_info(_connection)
-    buff = services.get_instance_manager(Types.BUFF).get(buff_id) if buff_id else None
-    handle = sim_info.add_buff(buff) if buff is not None else None
-    tracked = services.get_instance_manager(Types.STATISTIC).get(buff_id) if buff_id else None
-    if tracked is not None:
-        sim_info.get_tracker(tracked).set_value(tracked, 10, add=True)
-    lines = ['care {} for {}'.format((buff or tracked).__name__ if buff_id else 'now', hours),
-             repr(pregnancy.care_conditions(sim_info))]
+    real = pregnancy.care_conditions
+    lines = ['care now {}'.format(sorted(real(sim_info))), 'before'] + _describe(sim_info)
+    if kinds != 'now':
+        pregnancy.care_conditions = lambda _: set(kinds.replace('_', ' ').split(','))
     commodity = sim_info.pregnancy_tracker.PREGNANCY_COMMODITY_MAP.get(sim_info.species)
     stat = sim_info.get_tracker(commodity).get_statistic(commodity)
-    lines += ['before'] + _describe(sim_info)
-    pregnancy.update_care(sim_info)
-    for _ in range(hours):
-        stat.set_value(stat.get_value() + stat.max_value / 72)
+    try:
         pregnancy.update_care(sim_info)
+        for _ in range(hours):
+            stat.set_value(stat.get_value() + stat.max_value / 72)
+            pregnancy.update_care(sim_info)
+    finally:
+        pregnancy.care_conditions = real
     pregnancy.update_belly(sim_info)
-    lines += ['after'] + _describe(sim_info)
-    if handle is not None:
-        sim_info.remove_buff(handle)
+    return _log(lines + ['after {} hours of {}'.format(hours, kinds)] + _describe(sim_info), output)
+
+
+def _eat(name, really, output, _connection):
+    """Create food by its recipe's name and show how we read it, or eat it."""
+    from crafting.crafting_interactions import create_craftable
+    from gravida import care, pregnancy
+    from interactions.context import InteractionContext
+    from interactions.priority import Priority
+    from sims4.resources import Types
+    sim = _active_sim_info(_connection).get_sim_instance()
+    recipes = services.get_instance_manager(Types.RECIPE).types.values()
+    recipe = next((r for r in recipes if r.__name__.lower() == name), None)
+    if recipe is None:
+        return _log(['no recipe ' + name], output)
+    food = create_craftable(recipe, sim)
+    names = pregnancy._food_names(food)
+    lines = [' '.join(names), 'kinds {}, consumable {}'.format(
+        sorted(care.kinds_of_food(names)), food.has_component(pregnancy.CONSUMABLE_COMPONENT))]
+    if not really:
+        food.destroy(cause='Gravida probe')
+        return _log(lines, output)
+    food.location = sim.location
+    context = InteractionContext(sim, InteractionContext.SOURCE_SCRIPT, Priority.High)
+    affordance = food.get_consume_affordance(context)
+    lines.append('{} {}'.format(affordance, sim.push_super_affordance(affordance, food, context)))
     return _log(lines, output)
 
 
@@ -741,8 +765,13 @@ def gravida_woohoo(name: str = 'Male', interaction: int = 13097, _connection=Non
 
 
 @sims4.commands.Command('gravida.care', command_type=_LIVE)
-def gravida_care(buff: int = 0, hours: int = 0, _connection=None):
-    return _run('gravida.age', _care, _connection, buff, hours)
+def gravida_care(kinds: str = 'now', hours: int = 0, _connection=None):
+    return _run('gravida.care', _care, _connection, kinds, hours)
+
+
+@sims4.commands.Command('gravida.eat', command_type=_LIVE)
+def gravida_eat(name: str = '', really: bool = False, _connection=None):
+    return _run('gravida.eat', _eat, _connection, name, really)
 
 
 @sims4.commands.Command('gravida.babies', command_type=_LIVE)

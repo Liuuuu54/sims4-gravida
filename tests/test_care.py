@@ -4,54 +4,71 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from gravida.care import change, conditions
-from gravida.care_data import BUFFS, RATES, TRACKERS
-from gravida.ledger import Fetus, Ledger
+from gravida.care import change, conditions, kinds_of_food
+from gravida.care_data import BUFFS, FOODS, OCCULTS, RATES
+from gravida.ledger import Fetus
 
-ALCOHOL, EATING = 10225413114014980059, 10966401506789345715
 HOUR = 1 / 72
+PLACES = {'sunlight', 'night sky', 'full moon', 'water'}
 
 
-def live(found, hours, **fetus):
-    ledger = Ledger([Fetus(1, 0, 1, False, size=1.0, **fetus)])
+def live(found, hours, occults=(), **fetus):
+    fetus = Fetus(1, 0, 1, False, size=1.0, **fetus)
     for _ in range(hours):
-        ledger.care(change(found, HOUR))
-    return ledger.fetuses[0].size
+        fetus.care(change(found, HOUR, occults))
+    return fetus.size
 
 
 class CareTests(unittest.TestCase):
-    def test_every_kind_has_a_rate(self):
-        self.assertLessEqual(set(BUFFS) | {t[1] for t in TRACKERS}, set(RATES))
+    def test_every_kind_is_used_and_can_happen(self):
+        rated = set(RATES).union(*OCCULTS.values())
+        self.assertEqual(set(BUFFS) | set(FOODS) | PLACES, rated)
 
     def test_buffs_are_recognised(self):
-        self.assertEqual(conditions(['Buff_Object_Drink_Bartending_2_Foodie', 'x'], {}),
-                         {'drinking': 1.0})
-        self.assertEqual(conditions(['buff_Food_Cooking_3', 'buff_Food_Cooking_2_Foodie'], {}),
-                         {'good meal': 1.0})
-        self.assertEqual(conditions(['buff_Food_Cooking_1'], {}), {})
+        self.assertEqual(conditions(['Buff_Object_Drink_Bartending_2_Foodie', 'x']), {'drinking'})
+        self.assertEqual(conditions(['buff_Food_Cooking_3', 'buff_Food_Cooking_2_Foodie']),
+                         {'good meal'})
+        self.assertEqual(conditions(['buff_Food_Cooking_1'], {'meat'}, ['water']),
+                         {'meat', 'water'})
 
-    def test_trackers_replace_buffs(self):
-        drink = ['buff_Object_Drink_Bartending_2']
-        self.assertEqual(conditions(drink, {ALCOHOL: 0}), {})
-        self.assertEqual(conditions([], {ALCOHOL: 5}), {'drinking': 0.5})
-        self.assertEqual(conditions([], {EATING: -150}), {'good meal': 1.0})
-        self.assertEqual(conditions([], {EATING: 100}), {'poor diet': 1.0})
+    def test_food_is_recognised(self):
+        self.assertEqual(kinds_of_food(['object_drink_PlasmaPack_Medical']), {'plasma'})
+        self.assertEqual(kinds_of_food(['recipe_Food_Homestyle_Grill_Steak-Single']), {'meat'})
+        self.assertEqual(kinds_of_food(['object_Food_SalmonHerbCrusted']), {'seafood'})
+        for name in ('recipe_Food_Bar_VeggieBurger', 'recipe_Food_Gourmet_SaltimboccaTofuChicken',
+                     'recipe_Food_Homestyle_GardenSalad-Single'):
+            self.assertEqual(kinds_of_food([name]), set(), name)
 
     def test_one_bad_evening_barely_matters(self):
-        self.assertGreater(live({'drinking': 1}, 5, resilience=1.4), 0.975)
+        self.assertGreater(live({'drinking'}, 5, resilience=1.4), 0.975)
 
     def test_habits_add_up(self):
-        self.assertAlmostEqual(live({'starving': 1, 'drinking': 1}, 72, resilience=1.0), 0.9)
-        self.assertGreater(live({'good meal': 1, 'sleep': 0.4}, 72), 1.08)
+        self.assertAlmostEqual(live({'starving', 'drinking'}, 72, resilience=1.0), 0.9)
+        self.assertGreater(live({'good meal', 'sleep'}, 72), 1.1)
 
     def test_tough_babies_lose_less(self):
-        self.assertGreater(live({'drinking': 1}, 24, resilience=0.6),
-                           live({'drinking': 1}, 24, resilience=1.4))
+        self.assertGreater(live({'drinking'}, 24, resilience=0.6),
+                           live({'drinking'}, 24, resilience=1.4))
+
+    def test_every_occult_has_its_own_care_and_harm(self):
+        self.assertEqual(set(OCCULTS), {'ALIEN', 'VAMPIRE', 'MERMAID', 'WITCH', 'WEREWOLF', 'FAIRY'})
+        for occult, rates in OCCULTS.items():
+            own = {kind for kind in rates if kind not in RATES}
+            self.assertTrue([k for k in own if rates[k] > 0], occult)
+            self.assertTrue([k for k in rates if rates[k] < RATES.get(k, 0)], occult)
+            for kind in own:
+                self.assertEqual(change({kind}, HOUR), 0)
+
+    def test_twins_can_want_different_things(self):
+        self.assertLess(change({'sunlight'}, HOUR, ['VAMPIRE']), 0)
+        self.assertGreater(change({'sunlight'}, HOUR, ['FAIRY']), 0)
+        self.assertGreater(change({'strenuous exercise'}, HOUR, ['WEREWOLF']), 0)
+        self.assertLess(change({'strenuous exercise'}, HOUR), 0)
 
     def test_no_change_without_time(self):
-        self.assertEqual(change({'drinking': 1}, 0), 0)
-        self.assertEqual(change({'drinking': 1}, -1), 0)
-        self.assertEqual(change({'drinking': 1}, 1), change({'drinking': 1}, 0.05))
+        self.assertEqual(change({'drinking'}, 0), 0)
+        self.assertEqual(change({'drinking'}, -1), 0)
+        self.assertEqual(change({'drinking'}, 1), change({'drinking'}, 0.05))
 
 
 if __name__ == '__main__':

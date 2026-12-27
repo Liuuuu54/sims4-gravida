@@ -111,13 +111,23 @@ What the mother does changes how the babies grow, and the body shows it. Nothing
 - Harms: drinking, smoking, going hungry, exhaustion, repeated heavy exercise, extreme temperatures.
 - Size moves the belly slider up or down by a small amount. It also affects birth weight, the due date and the chance of a premature birth.
 - Eating too much shows on the mother's hips, not on the baby.
-- Occult fetuses can react differently, for example a vampire fetus to plasma.
-- When Responsible Pregnancy is installed we read its trackers (alcohol, diet, strenuous activity) instead of tracking the same thing twice. Without it we use base game needs and buffs.
+- Every occult fetus has its own care and harm on top of, or instead of, the common ones. Twins of different types can want opposite things:
+
+| Fetus | Care | Harm |
+|---|---|---|
+| Vampire | Plasma, night sky; ordinary meals help less | Sunlight, garlic, heat |
+| Werewolf | Meat, full moon, exercise, even hard exercise | Wolfsbane, hunger (worse than for others) |
+| Mermaid | Water, seafood | Heat, dehydration; cold hardly matters |
+| Spellcaster | Magic places, a small charge, potions, spellbooks | Overcharge, curses, lost duels, exhaustion |
+| Alien | Stargazing, space, night sky | Sickness, toxins |
+| Fairy | Nature, gardening, sunlight | Smog, filth, toxins |
+
+- The standard is our own. It reads the game's needs, buffs, food and surroundings, and no other mod.
 - WooHoo late in the third trimester has a small chance of starting labor early. It respects the premature birth switch.
 - Pregnancy loss stays with Pandasama.
-- Built so far: once per Sim hour, what the mother is going through moves each baby's size between 0.90 and 1.12, and the belly with it. The amount follows the progress of the pregnancy, not hours, so longer pregnancies stay balanced. Checked in game with Responsible Pregnancy's alcohol and exercise trackers, hunger and sleep. Without that mod, drinking, meals and exercise have only been checked outside the game.
-- Not built yet: birth weight, due date, premature birth, occult needs and late WooHoo. Overeating needs its own rule only if the game's own weight gain turns out not to be enough.
-- The list of buffs and trackers is in `src/gravida/care_data.py`.
+- Built so far: once per Sim hour, what the mother is going through moves each baby's size between 0.90 and 1.12, and the belly with it. The amount follows the progress of the pregnancy, not hours, so longer pregnancies stay balanced. Checked in game: plasma, meat and seafood, drinking, sunlight, night, water, hunger and filth are recognised, and ten hours of sunlight shrank a vampire baby but not her human brother. The other occult rules have only been checked outside the game.
+- Not built yet: what size does at birth (traits), birth weight, due date, premature birth and late WooHoo. Overeating needs its own rule only if the game's own weight gain turns out not to be enough.
+- The list of buffs, foods and occult rules is in `src/gravida/care_data.py`.
 
 ### Hips and chest
 
@@ -159,7 +169,7 @@ This is a draft. Numbers and feasibility need checking one by one:
 | Alien | Fastest | An abduction during pregnancy can add a baby |
 | Fairy | To be decided | Study the base fairy mechanics first |
 
-At most two differences per occult, and each must pass the no-mood-only rule. Needs are never forced: ignoring them has a cost. With several occult fetuses, all their needs apply. Whether human Sims can drink plasma packs still has to be checked.
+At most two differences per occult, and each must pass the no-mood-only rule. Needs are never forced: ignoring them has a cost. With several occult fetuses, all their needs apply. Human Sims can drink a plasma drink from the bar; plasma packs still have to be checked.
 
 ### Pregnancy panel
 
@@ -214,7 +224,7 @@ Not to be touched: logic that uses pregnancy for something other than blocking, 
 No pack is required. The core refers to base game tuning only.
 
 - Restrictions are found by scanning whatever is loaded, so owned packs are covered and missing ones are skipped. No list to maintain.
-- Prenatal care needs to know what counts as drinking or heavy exercise. It uses base game needs, buffs and tags where possible. Anything specific to one pack goes into a single small data file, where unknown ids are ignored.
+- Prenatal care needs to know what counts as drinking or heavy exercise. It uses base game needs, buffs and tags where possible. Anything specific to one pack goes into a single small data file, where unknown names are ignored.
 - The phase 1 scan covered every pack except Journey to Batuu, which was not installed. It reads the conditions on interactions only, not limits built into careers, events or object code.
 
 ### Still unknown
