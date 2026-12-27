@@ -73,18 +73,26 @@ All numbers are configurable defaults, to be settled after testing.
 
 Each fetus has an age from 0 to 1. `a_max` is the highest age and `rest` is the sum of the others:
 
-    belly = min(cap, a_max + 0.3 * rest)
+    belly = min(1.3, a_max + 0.1 * rest)
 
 | At full term | Belly |
 |---|---|
 | Single | 1.0 (same as the base game) |
-| Twins | 1.3 |
-| Triplets | 1.6 |
+| Twins | 1.1 |
+| Triplets | 1.2 |
+| Four or more | 1.3 (cap) |
 
-Phase 1 decides whether values above 1.0 are visible:
+Tested in phase 1: the client renders values above 1.0, and only the game's script clamps them. 1.0 is already a large belly, so extra babies add little each.
 
-- **If visible**: use the formula, capped at the largest value without visual glitches.
-- **If clamped at 1.0**: set the cap to 1.0, so multiples only show earlier. Larger sizes would need a custom body deformation and are not in the first release.
+The base game and medio's Gradual Pregnancy Bump both reset the belly when the pregnancy stage changes, so our value has to be applied after theirs.
+
+### Belly shape
+
+The base game uses its ordinary fat belly for pregnancy. An optional package (`tools/morph/build_belly.py`) replaces it with a rounder, wider shape built on the game's own unused pregnancy slider, so Sims who are not pregnant look the same as before. Checked in game on one adult human female in a top and skirt, at 0.5, 1.0 and 1.3.
+
+- At 0.5, the value inferred for the first trimester, there is almost no belly yet.
+- At 1.3 the flank shows a slight ridge that needs smoothing.
+- Not checked in game: teens, elders, males, occult forms, other outfits.
 
 ### Occults: inheritance
 
@@ -121,6 +129,13 @@ At most two differences per occult, and each must pass the no-mood-only rule. Sl
 - The belly is driven by the float `sim_info.pregnancy_progress`, sent to the client.
 - MCCC and WickedWhims scripts both use this class. Childbirth reads `_offspring_data`.
 
+### Body shapes (tested in game)
+
+- The pregnancy table (`Client_CASModifierPregnancy`) accepts other sliders, including new ones. It also enlarges the chest.
+- A slider's shape and normal maps must share the same bounds. Otherwise the game silently drops every body morph on the Sim.
+- Scripts can add sliders through `sim_info.facial_attributes`, with immediate effect. This allows separate shapes for multiples, trimesters and occults. Amounts above 1.0 have no further effect there, unlike `pregnancy_progress`.
+- `facial_attributes` is part of the Sim's saved appearance, so anything we add must be removed again.
+
 ### Approach
 
 - **Fetus ledger**: id, father, conception time, accumulated age, growth rate, occult type, origin, seed and identical group for each fetus. Occult type is decided at conception and reused at birth.
@@ -133,11 +148,18 @@ At most two differences per occult, and each must pass the no-mood-only rule. Sl
 - **Saving**: the game's format has no room for this, so keep a separate JSON file per save, checked against `_seed`. On a mismatch, fall back to base game behavior. Never damage a save.
 - **Removing restrictions**: scan every interaction after the game loads, remove conditions that only block pregnancy, and write a list of the changes.
 
-Leftover base game restrictions found so far: three cowplant essence interactions, practice fighting, one second-trimester test set, and no pregnancy test once showing. Expansion pack data is binary and needs the in-game scanner.
+Phase 1 scanned all 35,983 interactions, expansion packs included, with `sims4me_pregnantsimscandomore` installed. 517 were flagged, including false positives such as gender options and other mods' own interactions. The real leftovers:
+
+- Try for Baby everywhere (about 130). Superfetation needs these unlocked first.
+- Tattooing (33), hot tub intimacy (18), vampire drinking and turning (16), science baby (9)
+- Fitness mentoring, spinning classes, soccer, football and lap swimming, mostly in the third trimester
+- Cowplant essence, practice fighting, serums, cloning, and pregnancy tests once showing
+
+Not to be touched: logic that uses pregnancy for something other than blocking, such as doctor patients, and pet pregnancies.
 
 ### Still unknown
 
-1. What happens when belly progress goes above 1.0.
+1. ~~What happens when belly progress goes above 1.0.~~ Answered in phase 1: it renders larger.
 2. Whether the base game, MCCC and WickedWhims call `start_pregnancy` at all for a Sim who is already pregnant. Each one that doesn't needs an adapter.
 3. Whether Pandasama's birth flow accepts four or more babies. Its published home birth animations cover twins and triplets.
 4. Whether genetic data survives if a father dies, moves away or is culled before the birth.
@@ -182,7 +204,7 @@ Each phase must pass before the next one starts. Always test in a separate save.
 - An optional package, built separately from the core.
 - First take one minimal animation all the way through authoring, packaging and in-game playback. Then decide how much to make.
 - Candidates, in order:
-  1. Body deformation for very large bellies (top priority if phase 1 shows a clamp at 1.0)
+  1. Separate belly shapes for multiples, on top of the base shape
   2. Fetal movement, belly holding and other actions missing from Pandasama and Pregnancy In Motion
   3. Occult visuals, such as a glowing belly for a spellcaster fetus
 - No remakes of birth or stretching animations.
