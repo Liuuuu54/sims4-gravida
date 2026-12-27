@@ -1,0 +1,47 @@
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools', 'morph'))
+
+from gravida.body import CHEST, FADE_HOURS, HIPS, next_amounts, slider_id, targets
+
+
+class BodyTests(unittest.TestCase):
+    def test_chest_starts_before_the_hips(self):
+        self.assertEqual(targets(0), {CHEST: 0, HIPS: 0})
+        early = targets(0.2)
+        self.assertGreater(early[CHEST], 0.1)
+        self.assertEqual(early[HIPS], 0)
+        self.assertEqual(targets(1), {CHEST: 0.5, HIPS: 0.6})
+        self.assertEqual(targets(3), targets(1))
+
+    def test_growth_never_goes_back_during_pregnancy(self):
+        amounts, previous = {}, {CHEST: 0, HIPS: 0}
+        for hour in range(73):
+            amounts = next_amounts(amounts, hour / 72, hour)
+            for key in amounts:
+                self.assertGreaterEqual(amounts[key], previous[key])
+            previous = amounts
+        self.assertEqual(amounts, targets(1))
+
+    def test_fades_to_nothing_after_birth(self):
+        amounts, hours = targets(1), 0
+        while any(amounts.values()):
+            amounts = next_amounts(amounts, None, hours)
+            hours += 1
+            self.assertLess(hours, 24 * 7)
+        self.assertGreater(hours, 24 * 4)
+
+    def test_a_new_pregnancy_does_not_shrink_a_fading_body_at_once(self):
+        result = next_amounts({CHEST: 0.3, HIPS: 0.4}, 0.0, FADE_HOURS + 1)
+        self.assertEqual(result, {CHEST: 0.3, HIPS: 0.4})
+
+    def test_slider_ids_match_the_package(self):
+        self.assertEqual(slider_id('yfBelly_Big_Shape'), slider_id('YFBELLY_big_shape'))
+        self.assertEqual((CHEST, HIPS), (0x375948E94D9C1B07, 0x0EEA3B1F3C0811BA))
+
+
+if __name__ == '__main__':
+    unittest.main()

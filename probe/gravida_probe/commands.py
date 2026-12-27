@@ -1,4 +1,5 @@
 """In-game commands. Nothing here runs unless the player types a command."""
+import math
 import os
 import time
 import traceback
@@ -6,11 +7,16 @@ from collections import Counter
 
 import services
 import sims4.commands
+import sims4.math
 import sims4.resources
+import terrain
 from event_testing.resolver import DoubleSimResolver
 from event_testing.state_tests import StateTest
 from event_testing.tests import TestSetInstance
+from objects.object_enums import ResetReason
 from protocolbuffers import PersistenceBlobs_pb2
+from routing import SurfaceIdentifier, SurfaceType
+from sims.outfits.outfit_enums import OutfitCategory
 from sims.pregnancy import pregnancy_client_mixin
 from sims.sim_info_tests import BuffTest, TraitTest
 
@@ -110,6 +116,149 @@ def _slider(key, amount, output, _connection):
     sim_info.facial_attributes = data.SerializeToString()
     output('Gravida: slider {} = {} ({} body sliders)'.format(
         key, amount, len(data.body_modifiers)))
+    return True
+
+
+def _cast(output, _connection):
+    """Fill the active household with one Sim of each body type we support."""
+    from sims.household_enums import HouseholdChangeOrigin
+    from sims.occult.occult_enums import OccultType
+    from sims.sim_info_types import Age, Gender
+    from sims.sim_spawner import SimCreator, SimSpawner
+    client = services.client_manager().get(_connection)
+    household, position = client.household, client.active_sim.position
+    existing = {info.first_name for info in household}
+    for name, gender, age, occult in (
+            ('Werewolf', Gender.FEMALE, Age.YOUNGADULT, OccultType.WEREWOLF),
+            ('Elder', Gender.FEMALE, Age.ELDER, None),
+            ('Vampire', Gender.FEMALE, Age.YOUNGADULT, OccultType.VAMPIRE),
+            ('Alien', Gender.FEMALE, Age.YOUNGADULT, OccultType.ALIEN),
+            ('Mermaid', Gender.FEMALE, Age.YOUNGADULT, OccultType.MERMAID),
+            ('Male', Gender.MALE, Age.YOUNGADULT, None)):
+        if name in existing:
+            continue
+        SimSpawner.create_sims(
+            (SimCreator(gender=gender, age=age, first_name=name, last_name='Gravida'),),
+            household=household, tgt_client=client, account=client.account,
+            sim_position=position, creation_source='gravida test cast',
+            household_change_origin=HouseholdChangeOrigin.CHEAT_LOD_SIM_INFO)
+        info = next(i for i in household if i.first_name == name)
+        if occult is not None:
+            info.occult_tracker.add_occult_type(occult)
+    output('Gravida: {}'.format(', '.join(
+        '{} {!r}'.format(i.first_name, i.occult_types) for i in household)))
+    return True
+
+
+def _household_sims(_connection):
+    household = services.client_manager().get(_connection).household
+    return [i for i in household if i.get_sim_instance() is not None]
+
+
+def _dry_spot():
+    """Highest ground near the middle of the lot, so nobody ends up swimming."""
+    centre = services.active_lot().position
+    surface = SurfaceIdentifier(services.current_zone_id(), 0, SurfaceType.SURFACETYPE_WORLD)
+    spots = [(terrain.get_terrain_height(centre.x + dx, centre.z + dz, surface), dx * dx + dz * dz,
+              centre.x + dx, centre.z + dz)
+             for dx in range(-8, 9, 2) for dz in range(-12, 13, 2)]
+    _, _, x, z = max(spots, key=lambda spot: (round(spot[0], 1), -spot[1]))
+    return x, z, surface
+
+
+def _lineup(angle, spacing, output, _connection):
+    """Stand the household in a row in everyday clothes. Use while paused."""
+    sims = [i.get_sim_instance() for i in _household_sims(_connection)]
+    x, z, surface = _dry_spot()
+    facing = sims4.math.angle_to_yaw_quaternion(math.radians(angle))
+    for index, sim in enumerate(sims):
+        sim.sim_info.set_current_outfit((OutfitCategory.EVERYDAY, 0))
+        sim.reset(ResetReason.RESET_EXPECTED, None, 'gravida lineup')
+        spot_x = x + (index - (len(sims) - 1) / 2) * spacing
+        spot = sims4.math.Vector3(spot_x, terrain.get_terrain_height(spot_x, z, surface), z)
+        sim.location = sims4.math.Location(sims4.math.Transform(spot, facing), surface)
+    output('Gravida: ' + ', '.join(s.sim_info.first_name for s in sims))
+    return True
+
+
+def _everyone(belly, chest, hips, output, _connection):
+    """Set belly, chest and hips on the household. Use after gravida.lineup."""
+    from gravida import shape
+    for info in _household_sims(_connection):
+        shape.set_amounts(info, {shape.CHEST: chest, shape.HIPS: hips})
+        _set_progress(info, belly)
+    output('Gravida: belly {}, chest {}, hips {}'.format(belly, chest, hips))
+    return True
+
+
+def _forms(output, _connection):
+    """Switch every occult Sim between her human and occult form."""
+    from sims.occult.occult_enums import OccultType
+    for info in _household_sims(_connection):
+        occult = info.occult_types & ~OccultType.HUMAN
+        if occult:
+            is_human = info.current_occult_types == OccultType.HUMAN
+            info.occult_tracker.switch_to_occult_type(
+                OccultType(int(occult)) if is_human else OccultType.HUMAN)
+            output('Gravida: {} is now {!r}'.format(info.first_name, info.current_occult_types))
+    return True
+
+
+def _body(chest, hips, output, _connection):
+    """Show chest and hips amounts until the mod's next hourly update."""
+    from gravida import shape
+    sim_info = _active_sim_info(_connection)
+    if sim_info is None:
+        output('Gravida: no active Sim')
+        return False
+    own = [(hex(m.key), round(m.amount, 2)) for m in shape._read(sim_info).body_modifiers]
+    shape.set_amounts(sim_info, {shape.CHEST: chest, shape.HIPS: hips})
+    output('Gravida: before {}, now {}'.format(own, shape.get_amounts(sim_info)))
+    return True
+
+
+def _cycle(output, _connection):
+    """Run the chest and hips through a real pregnancy and back, then restore."""
+    from gravida import shape
+    sim_info = _active_sim_info(_connection)
+    if sim_info is None or sim_info.is_pregnant:
+        output('Gravida: needs an active Sim who is not pregnant')
+        return False
+    original = sim_info.facial_attributes
+    tracker = sim_info.pregnancy_tracker
+    commodity = tracker.PREGNANCY_COMMODITY_MAP.get(sim_info.species)
+    lines = []
+
+    def step(label, hour):
+        shape.update(sim_info, hour)
+        amounts = shape.get_amounts(sim_info)
+        lines.append('{}\t{}\tchest {}\thips {}\tother sliders kept {}'.format(
+            label, shape.gestational_age(sim_info), amounts.get(shape.CHEST, 0),
+            amounts.get(shape.HIPS, 0), len(shape._read(sim_info).body_modifiers) - len(amounts)))
+        return amounts
+    try:
+        step('not pregnant', 0)
+        tracker.start_pregnancy(sim_info, sim_info)
+        tracker.enable_pregnancy()
+        stat = sim_info.get_tracker(commodity).get_statistic(commodity)
+        for percent in (0, 10, 25, 50, 75, 99):
+            stat.set_value(stat.max_value * percent / 100)
+            step('{}%'.format(percent), 1)
+        shape._forget_inherited(sim_info)
+        lines.append('stripped like a baby\t{}'.format(shape.get_amounts(sim_info)))
+        step('again', 1)
+        tracker.clear_pregnancy()
+        for hour in range(0, 24 * 7, 12):
+            if not step('{} h after'.format(hour), hour):
+                break
+    finally:
+        if sim_info.is_pregnant:
+            tracker.clear_pregnancy()
+        lines.append('original restored exactly\t{}'.format(sim_info.facial_attributes == original))
+        sim_info.facial_attributes = original
+        with open(os.path.join(_output_folder(), 'gravida_cycle.tsv'), 'w') as handle:
+            handle.write('\n'.join(lines) + '\n')
+    output('Gravida: wrote gravida_cycle.tsv next to the mod')
     return True
 
 
@@ -217,6 +366,36 @@ def gravida_belly_reset(_connection=None):
 @sims4.commands.Command('gravida.slider', command_type=_LIVE)
 def gravida_slider(key: str = '0', amount: float = 1.0, _connection=None):
     return _run('gravida.slider', _slider, _connection, key, amount)
+
+
+@sims4.commands.Command('gravida.cast', command_type=_LIVE)
+def gravida_cast(_connection=None):
+    return _run('gravida.cast', _cast, _connection)
+
+
+@sims4.commands.Command('gravida.lineup', command_type=_LIVE)
+def gravida_lineup(angle: float = 0.0, spacing: float = 1.0, _connection=None):
+    return _run('gravida.lineup', _lineup, _connection, angle, spacing)
+
+
+@sims4.commands.Command('gravida.everyone', command_type=_LIVE)
+def gravida_everyone(belly: float = 0.0, chest: float = 0.0, hips: float = 0.0, _connection=None):
+    return _run('gravida.everyone', _everyone, _connection, belly, chest, hips)
+
+
+@sims4.commands.Command('gravida.forms', command_type=_LIVE)
+def gravida_forms(_connection=None):
+    return _run('gravida.forms', _forms, _connection)
+
+
+@sims4.commands.Command('gravida.body', command_type=_LIVE)
+def gravida_body(chest: float = 0.0, hips: float = 0.0, _connection=None):
+    return _run('gravida.body', _body, _connection, chest, hips)
+
+
+@sims4.commands.Command('gravida.cycle', command_type=_LIVE)
+def gravida_cycle(_connection=None):
+    return _run('gravida.cycle', _cycle, _connection)
 
 
 @sims4.commands.Command('gravida.check', command_type=_LIVE)

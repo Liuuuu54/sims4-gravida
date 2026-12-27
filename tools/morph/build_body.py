@@ -1,8 +1,11 @@
-"""Build the dedicated pregnancy shape and point the game's pregnancy table at it.
+"""Build the pregnancy body: belly shape, chest slider and hips slider.
 
 The game ships an empty "Body_Pregnant" morph and uses the ordinary fat belly
 instead. This fills in the empty maps and swaps the slider in the table, so
 Sims who are not pregnant keep their normal belly shape.
+
+The table also grows the chest with the belly. That is replaced by a slider
+that does nothing, and the mod's script moves the chest and hips itself.
 """
 import argparse
 import os
@@ -25,6 +28,16 @@ PREGNANT_SLIDER = 0x6C874DCFC7513A5E  # uses yfBody_Pregnant_Shape and _Normals
 SLIDER_MAP = 9
 FEMALE_TEEN_TO_ELDER = 0x2078
 PREGNANT_REGION, BELLY_REGION = 28, 23
+HIPS_WIDE = 0x4A9506622D0FEFF6
+CHEST_SMALL = 0xDC78C9BBFC8EF11D
+CHEST_LARGE = 0x8D010D847D674F6A  # moves breast bones, has no maps
+BONE_POSE_TYPE = 0x0355E0A6
+# New sliders of our own. src/gravida/body.py uses the same names.
+CHEST_SLIDER = fnv64('Gravida_Chest')
+HIPS_SLIDER = fnv64('Gravida_Hips')
+NO_SLIDER = fnv64('Gravida_None')
+# Shares of the stock shapes that make up full hips, about 2.5 cm in all.
+HIPS_MIX = (('yfHips_Wide', 0.6), ('yfButt_Big', 0.5), ('yfThighs_Big', 0.5))
 
 FORWARD = 0.80  # share of the stock forward push that is kept
 WIDTH = 0.030   # extra outward push at the flanks and upper abdomen, in metres
@@ -96,6 +109,45 @@ def surface_normals(points):
     return normal / (np.linalg.norm(normal, axis=-1, keepdims=True) + 1e-9)
 
 
+def renamed_slider(data, old, new):
+    """Copy a slider under a new id. Its own id comes first, references follow."""
+    at = data.index(struct.pack('<Q', old))
+    return data[:at] + struct.pack('<Q', new) + data[at + 8:]
+
+
+def replace_once(data, old, new):
+    if data.count(old) != 1:
+        raise SystemExit('A stock slider changed in this game version; check it first.')
+    return data.replace(old, new)
+
+
+def chest_and_hips(game):
+    chest = find_resource(game, SLIDER_TYPE, CHEST_LARGE)[0]
+    pose = struct.pack('<QI', CHEST_LARGE, BONE_POSE_TYPE)
+    resources = {
+        (SLIDER_TYPE, 0, CHEST_SLIDER): renamed_slider(chest, CHEST_LARGE, CHEST_SLIDER),
+        (SLIDER_TYPE, 0, NO_SLIDER): renamed_slider(
+            replace_once(chest, pose, bytes(12)), CHEST_LARGE, NO_SLIDER)}
+    maps = {}
+    for suffix in ('_Shape', '_Normals'):
+        skin = robe = 0
+        for name, share in HIPS_MIX:
+            source = DeformerMap(find_resource(game, DMAP_TYPE, fnv64(name + suffix))[0])
+            skin = skin + source.full(source.deltas) * share
+            robe = robe + source.full(source.robe_deltas) * share
+        maps[suffix] = skin, robe
+    bounds = used_bounds(*maps['_Shape'], *maps['_Normals'])
+    slider = find_resource(game, SLIDER_TYPE, HIPS_WIDE)[0]
+    for suffix, (skin, robe) in maps.items():
+        name = fnv64('Gravida_Hips' + suffix)
+        resources[DMAP_TYPE, 0, name] = deformer_map(
+            skin, robe, suffix == '_Normals', FEMALE_TEEN_TO_ELDER, SLIDER_MAP, bounds)
+        slider = replace_once(slider, struct.pack('<Q', fnv64('yfHips_Wide' + suffix)),
+                              struct.pack('<Q', name))
+    resources[SLIDER_TYPE, 0, HIPS_SLIDER] = renamed_slider(slider, HIPS_WIDE, HIPS_SLIDER)
+    return resources
+
+
 def build(game, mesh):
     load = lambda name: DeformerMap(find_resource(game, DMAP_TYPE, fnv64(name))[0])
     shape, normals = load('yfBelly_Big_Shape'), load('yfBelly_Big_Normals')
@@ -126,12 +178,15 @@ def build(game, mesh):
         raise SystemExit('The pregnancy slider changed in this game version; check it first.')
     resources[SLIDER_TYPE, 0, PREGNANT_SLIDER] = slider.replace(old, new)
     table = bytearray(find_resource(game, SIMDATA_TYPE, TABLE)[0])
-    old = struct.pack('<Q', BELLY_SLIDER)
-    if table.count(old) != 1:
-        raise SystemExit('The pregnancy table changed in this game version; check it first.')
-    at = table.index(old)
-    table[at:at + 8] = struct.pack('<Q', PREGNANT_SLIDER)
+    for old, new in ((BELLY_SLIDER, PREGNANT_SLIDER), (CHEST_SMALL, NO_SLIDER),
+                     (CHEST_LARGE, NO_SLIDER)):
+        old = struct.pack('<Q', old)
+        if table.count(old) != 1:
+            raise SystemExit('The pregnancy table changed in this game version; check it first.')
+        at = table.index(old)
+        table[at:at + 8] = struct.pack('<Q', new)
     resources[SIMDATA_TYPE, TABLE_GROUP, TABLE] = bytes(table)
+    resources.update(chest_and_hips(game))
     return resources
 
 
