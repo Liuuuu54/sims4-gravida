@@ -1,0 +1,16 @@
+# Build output and environments
+build/
+dist/
+.venv/
+__pycache__/
+*.pyc
+*.ts4script
+
+# Game source, other people's mods and saves: local reference only
+reference/
+*.save
+*.log
+lastException*.txt
+
+# Local path settings
+local.toml

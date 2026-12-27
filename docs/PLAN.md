@@ -1,0 +1,197 @@
+# Gravida Plan
+
+[繁體中文](PLAN.zh-TW.md) | This English version is authoritative.
+
+Last updated: 2026-12-27. Reference game version: 1.130
+
+## 1. Goals
+
+Turn pregnancy from a three-day wait into gameplay that varies:
+
+1. **Multiples**: every fetus has its own father, gestational age, growth rate, origin and occult type.
+2. **Occults**: carrying a different kind of child makes for a different pregnancy.
+3. **Appearance**: the belly reflects the number and age of the babies, with custom animations and models later.
+
+### Design principles
+
+1. **No mood-only features.** Every feature must change an outcome, the visuals or the player's choices.
+2. **Pregnancy forbids nothing.** The only exception is active labor, and that can be turned off.
+3. **Quiet by default.** Notifications are limited to an extra conception, birth results and paternity results. Each can be disabled.
+4. **Don't rebuild what others do well.** Birth, hospital and baby care belong to Pandasama.
+5. **Keep the core small.** The core depends on no other mod. Animations and models ship as a separate optional package.
+6. Who can become pregnant (age, species) follows the base game and is not loosened. The first release covers human Sims only.
+
+## 2. Division of labor with other mods
+
+| Area | Owner | What we do |
+|---|---|---|
+| Checkups, ultrasound, gender reveal | Pandasama Childbirth | Nothing |
+| Labor, C-section, home birth, NICU, preterm emergencies | Pandasama Childbirth | Only supply correct baby data |
+| Pregnancy loss, stillbirth, lactation, holding babies, strollers | Pandasama Childbirth | Only clear our own data when a pregnancy ends |
+| Prenatal stretches, squats, labor exercises | Pregnancy In Motion | Only make sure we don't block its interactions |
+| Pregnancy length, litter size and gender settings | MCCC | Respect its settings |
+| Diet, caffeine, chores and other prenatal rules | Responsible Pregnancy | Nothing |
+| Multiple fathers, repeat conception, per-fetus age | **Gravida** | Core |
+| Belly size by number of babies | **Gravida** | Core |
+| Occult pregnancy differences | **Gravida** | Headline feature |
+| Removing pregnancy restrictions | **Gravida** | Replaces `sims4me_pregnantsimscandomore` |
+
+### What we take from Lumpinou's RPO
+
+RPO has 19 numbered modules. We take three concepts only and implement them ourselves, without using its code, text or assets:
+
+| RPO concept | Our smaller version | Phase |
+|---|---|---|
+| Mod 4, paternity testing | One interaction that tests **each baby separately**; the result can be shared or hidden | 6 |
+| Mod 14, cryptic pregnancy | Small chance of no visible belly and no notice until late pregnancy or labor | 6 |
+| Mod 14, disable pregnant walkstyle | One toggle | 6 |
+
+Not taken: fertility rates and cycles, birth control, termination, miscarriage, proposals and reaction dialogue, the core library.
+
+## 3. Core rules
+
+All numbers are configurable defaults, to be settled after testing.
+
+### Conception
+
+- **Superfecundation**: another conception within 24 Sim hours of the first. Both count as the same gestational age.
+- **Superfetation**: another conception after 24 hours. The new fetus ages from its own conception.
+- The partner can be the same Sim or a different one.
+- Default chances: 30% for superfecundation, 5% for superfetation, decreasing after each success.
+- At most 6 babies in total. The household limit (8 in the base game) still applies.
+- **Identical twins always share father, age, gender and occult type.** Fraternal siblings are rolled separately.
+- Gestational age is **accumulated** at each fetus's own growth rate, so two babies conceived together can develop at different speeds.
+
+### Birth
+
+- By default all babies are born together, on the oldest fetus's due date.
+- A fetus below 75% gestational age at birth is premature.
+- A fetus below 40% is not born and carries over into a follow-up pregnancy.
+- Fully separate births are an option, locked until tested with Pandasama.
+
+### Belly size
+
+Each fetus has an age from 0 to 1. `a_max` is the highest age and `rest` is the sum of the others:
+
+    belly = min(cap, a_max + 0.3 * rest)
+
+| At full term | Belly |
+|---|---|
+| Single | 1.0 (same as the base game) |
+| Twins | 1.3 |
+| Triplets | 1.6 |
+
+Phase 1 decides whether values above 1.0 are visible:
+
+- **If visible**: use the formula, capped at the largest value without visual glitches.
+- **If clamped at 1.0**: set the cap to 1.0, so multiples only show earlier. Larger sizes would need a custom body deformation and are not in the first release.
+
+### Occults: inheritance
+
+- Covers aliens, vampires, mermaids, spellcasters, werewolves and fairies.
+- Each fetus is rolled from its own two parents, independently. Base game odds by default, adjustable.
+- Each fetus records its own origin, so an alien abduction can add a baby to an existing pregnancy.
+- No baby has two full occult types.
+
+### Occults: pregnancy differences
+
+Rule: **the differences follow the fetus, not the mother.** A human carrying a werewolf fetus gets the werewolf traits. With one vampire and one human fetus, both sets of effects apply at once.
+
+This is a draft. Numbers and feasibility need checking one by one:
+
+| Fetus | Growth | Gameplay effect |
+|---|---|---|
+| Vampire | Faster | Drains the mother: hunger falls faster, or plasma if she is a vampire |
+| Werewolf | Fast, faster at full moon | Multiples more likely, due date hard to predict |
+| Mermaid | Depends on surroundings | Speeds up in water, slows down after too long without it |
+| Spellcaster | Normal | The fetus casts random spells on nearby objects or Sims |
+| Alien | Fastest | An abduction during pregnancy can add a baby |
+| Fairy | To be decided | Study the base fairy mechanics first |
+
+At most two differences per occult, and each must pass the no-mood-only rule. Slow-growing fetuses follow the premature and carry-over rules.
+
+## 4. Technical design
+
+### Confirmed (read-only inspection of 1.130 bytecode)
+
+- `PregnancyTracker` stores a single `_parent_ids` pair, one `_seed` and one `_origin`.
+- `start_pregnancy` checks `is_pregnant` first.
+- `create_offspring_data` decides litter size, gender, identical twins and traits, and calls `get_parents` along the way.
+- `create_sim_info` runs once per baby. It calls `get_parents` again, then handles genetics and family relations.
+- The belly is driven by the float `sim_info.pregnancy_progress`, sent to the client.
+- MCCC and WickedWhims scripts both use this class. Childbirth reads `_offspring_data`.
+
+### Approach
+
+- **Fetus ledger**: id, father, conception time, accumulated age, growth rate, occult type, origin, seed and identical group for each fetus. Occult type is decided at conception and reused at birth.
+- **Occult behavior lives in a data table.** The core only reads the table, so adding or tuning an occult needs no core change.
+- **Wrap original functions, never replace them**, so other mods' changes keep working:
+  - `start_pregnancy`: when already pregnant, roll for an extra fetus instead
+  - `create_offspring_data`: run the original, then append the extra fetuses
+  - `create_sim_info`: swap in the fetus's own father and origin for that call, and always restore them
+  - `clear_pregnancy`: clear the ledger
+- **Saving**: the game's format has no room for this, so keep a separate JSON file per save, checked against `_seed`. On a mismatch, fall back to base game behavior. Never damage a save.
+- **Removing restrictions**: scan every interaction after the game loads, remove conditions that only block pregnancy, and write a list of the changes.
+
+Leftover base game restrictions found so far: three cowplant essence interactions, practice fighting, one second-trimester test set, and no pregnancy test once showing. Expansion pack data is binary and needs the in-game scanner.
+
+### Still unknown
+
+1. What happens when belly progress goes above 1.0.
+2. Whether the base game, MCCC and WickedWhims call `start_pregnancy` at all for a Sim who is already pregnant. Each one that doesn't needs an adapter.
+3. Whether Pandasama's birth flow accepts four or more babies. Its published home birth animations cover twins and triplets.
+4. Whether genetic data survives if a father dies, moves away or is culled before the birth.
+5. Whether unblocked interactions misbehave when they lack suitable animations.
+6. Whether occult type can be fixed at conception and enforced at birth.
+7. How to advance the base game's pregnancy stages when a fetus grows faster than normal.
+
+## 5. Phases and acceptance criteria
+
+Each phase must pass before the next one starts. Always test in a separate save.
+
+### Phase 1: Probe
+- A command that sets the belly to 1.0, 1.3 and 1.6, plus a scanner that **only lists restrictions and changes nothing**.
+- Done when: the real belly limit is known and we have a restriction list that includes expansion packs.
+
+### Phase 2: Core
+- Ledger, superfecundation, superfetation, per-fetus father and occult type, saving, belly formula.
+- Fetuses are added by command. Other mods are not handled yet.
+- Done when:
+  - Twins with two fathers have correct genetics and family trees
+  - A human mother with vampire and werewolf fathers gets each occult type rolled separately
+  - The ledger is unchanged after saving, quitting and reloading
+  - With the mod removed, the save still loads and the Sim can give birth
+
+### Phase 3: Remove restrictions
+- Built from the phase 1 list, with an exclusion list.
+- Done when: with the old restriction mod removed, everything on the list works and there are no new lastException files.
+
+### Phase 4: Compatibility and settings
+- Add MCCC, WickedWhims, Pandasama and Pregnancy In Motion one at a time.
+- In-game settings menu, in English with a Traditional Chinese translation.
+- Done when: every combination goes from conception to birth with the right number of babies and the right fathers. Then release **v1.0**.
+
+### Phase 5: Occult pregnancies (v1.1)
+- Start with werewolves and vampires only. Add others once these are fun.
+- Done when: a player can guess the baby's occult type from the pregnancy alone, without notifications.
+
+### Phase 6: The three RPO concepts (v1.2)
+- Per-baby paternity test, cryptic pregnancy, walkstyle toggle.
+
+### Phase 7: Animations and models (v2.0)
+- An optional package, built separately from the core.
+- First take one minimal animation all the way through authoring, packaging and in-game playback. Then decide how much to make.
+- Candidates, in order:
+  1. Body deformation for very large bellies (top priority if phase 1 shows a clamp at 1.0)
+  2. Fetal movement, belly holding and other actions missing from Pandasama and Pregnancy In Motion
+  3. Occult visuals, such as a glowing belly for a spellcaster fetus
+- No remakes of birth or stretching animations.
+
+## 6. Development
+
+- Code, comments, commits and documentation are in English first. The README, this plan and in-game text also have Traditional Chinese versions.
+- The game uses Python 3.7. Development uses a separate install that leaves the system versions alone.
+- The project lives outside the Mods folder and OneDrive. Only built files are copied into Mods for testing.
+- Age, probability and belly formulas are pure functions with no game imports, so they can be unit tested outside the game.
+- Animations and models need Blender and Sims 4 Studio, to be installed in phase 7.
+- Game source and other people's mods never go into the repo. Whether to use Git LFS for large assets such as `.blend` files is decided in phase 7.
