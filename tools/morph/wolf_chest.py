@@ -1,110 +1,142 @@
 """Give the female werewolf's beast form a chest.
 
-The game flattens it to the shape of the male beast, so the male mesh is the
-starting point here, and the adult human woman the goal.
+Her mesh has one, but the game puts a body shape over every female beast that
+widens the shoulders, straightens the waist and flattens the chest. Shapes add
+up, so one slider here takes that shape back on the chest alone. The other one
+grows the chest the way the human chest slider does. That one scales bones,
+which the beast mesh does not follow, so its effect is copied from the human mesh.
 """
-import re
+import copy
 import struct
 
 import numpy as np
 
-from formats import DMAP_TYPE, MergedMesh, DeformerMap, find_casparts, find_resource, fnv64
+from formats import DMAP_TYPE, DeformerMap, MergedMesh, find_casparts, find_resource, fnv64
+from gravida.ids import fnv32
+from geom import BONES, POSITION, WEIGHTS, Geom
 from writer import deformer_map, used_bounds
 
-PARTS = re.compile(r'ym(Top|Bottom)_Werewolf_GP12Nude_base$')
+PARTS = ('yfTop_Werewolf_GP12Nude_base', 'yfBottom_Werewolf_GP12Nude_base')
+BEAST_SHAPE, BEAST_NORMALS = 0xBEF5A7CF3ED74EAE, 0x19909D3B46370BF5
 CHEST_OUT = 0x8D2CFD847D8C6EBC  # a stock slider that uses yfChest_Out maps
 WOLF_CHEST_SLIDER = fnv64('Gravida_WolfChest')
-
-STEP = 0.004  # metres between the points of the height field
-LEFT, LOW, HIGH = 0.20, 1.15, 1.60
-# At 1.0 the chest is fuller than the default woman's; about 0.57 matches her.
-FULL = 1.75
-SMOOTHING = 14
+WOLF_GROWTH_SLIDER = fnv64('Gravida_WolfGrowth')
+BREASTS = 'b__CAS_L_Breast__', 'b__CAS_R_Breast__'
+RIG_TYPE, ADULT_RIG = 0x8EAF13DE, 0xD057FCC534C1BCBB
+PACK = 'GP12'
 
 
-def _smooth(field):
-    padded = np.pad(field, 1, 'edge')
-    return (padded[:-2, 1:-1] + padded[2:, 1:-1] + padded[1:-1, :-2]
-            + padded[1:-1, 2:] + 4 * field) / 8
-
-
-def _front(mesh, xs, ys):
-    """How far forward the body reaches at each x and y."""
-    field = np.full((len(ys), len(xs)), np.nan)
-    for corners in mesh.positions[mesh.faces]:
-        x, y, z = corners.T
-        if z.mean() < 0 or y.max() < LOW or y.min() > HIGH or x.max() < -0.01:
-            continue
-        matrix = np.array([corners[1, :2] - corners[0, :2], corners[2, :2] - corners[0, :2]]).T
-        if abs(np.linalg.det(matrix)) < 1e-10:
-            continue
-        columns = np.where((xs >= x.min()) & (xs <= x.max()))[0]
-        rows = np.where((ys >= y.min()) & (ys <= y.max()))[0]
-        for row in rows:
-            for column in columns:
-                u, v = np.linalg.solve(matrix, (xs[column], ys[row]) - corners[0, :2])
-                if u >= -0.02 and v >= -0.02 and u + v <= 1.02:
-                    depth = z[0] + u * (z[1] - z[0]) + v * (z[2] - z[0])
-                    field[row, column] = np.fmax(field[row, column], depth)
-    return field
-
-
-def _height_field(human, wolf):
-    xs, ys = np.arange(0, LEFT, STEP), np.arange(LOW, HIGH, STEP)
-    field = np.nan_to_num(_front(human, xs, ys) - _front(wolf, xs, ys))
-    for _ in range(3):
-        field = _smooth(field)
-    x, y = np.meshgrid(xs, ys)
-    # Only the breast itself: fade out towards belly, collarbone and armpit.
-    window = (np.clip((y - 1.285) / 0.035, 0, 1) * np.clip((1.50 - y) / 0.06, 0, 1)
-              * np.clip((0.165 - x) / 0.03, 0, 1))
-    field = np.clip(field, 0, None) * window
-    height = field.max()
-    for _ in range(SMOOTHING):
-        field = _smooth(field)
-    return field * height / field.max() * FULL
-
-
-def _push(field, points):
-    """Forward displacement of points on the body, in metres."""
+def _window(points):
+    """1 on the breasts, fading out towards collarbone, belly, armpits and back."""
     x, y, z = np.moveaxis(points, -1, 0)
-    column = np.clip(np.abs(x) / STEP, 0, field.shape[1] - 1.001)
-    row = np.clip((y - LOW) / STEP, 0, field.shape[0] - 1.001)
-    i, j = column.astype(int), row.astype(int)
-    a, b = column - i, row - j
-    amount = ((field[j, i] * (1 - a) + field[j, i + 1] * a) * (1 - b)
-              + (field[j + 1, i] * (1 - a) + field[j + 1, i + 1] * a) * b)
-    amount = amount * np.clip(z / 0.03, 0, 1) * ((y > LOW + 0.01) & (y < HIGH - 0.02))
-    return np.stack([np.zeros_like(amount), np.zeros_like(amount), amount], axis=-1)
+    def fade(low, high, value):
+        t = np.clip((value - low) / (high - low), 0, 1)
+        return t * t * (3 - 2 * t)
+    return (fade(1.22, 1.31, y) * fade(1.56, 1.40, y) * fade(0.19, 0.13, np.abs(x))
+            * fade(0.0, 0.06, z))
 
 
-def wolf_chest(game, human):
-    """The resources of the slider, or none without the Werewolves pack."""
-    from build_body import (FEMALE_TEEN_TO_ELDER, SLIDER_MAP, SLIDER_TYPE, bleed, blur,
-                            position_map, renamed_slider, replace_once, surface_normals)
-    parts = find_casparts(game, 'GP12', PARTS.match)
-    if len(parts) != 2:
+def _raster(mesh, values, width, height):
+    """Spread per-vertex values over the map."""
+    from build_body import position_map
+    carrier = copy.copy(mesh)
+    carrier.positions = values
+    return position_map(carrier, width, height)
+
+
+def _rotation(q):
+    x, y, z, w = q
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                     [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+
+def _rest_pose(rig):
+    """{bone: (turn, place)} in the world, from the adult skeleton."""
+    count, = struct.unpack_from('<I', rig, 8)
+    cursor, world, names = 12, [], []
+    for _ in range(count):
+        values = struct.unpack_from('<7f', rig, cursor)
+        length, = struct.unpack_from('<i', rig, cursor + 40)
+        names.append(rig[cursor + 44:cursor + 44 + length].decode())
+        parent, = struct.unpack_from('<i', rig, cursor + 48 + length)
+        turn, place = _rotation(values[3:]), np.array(values[:3])
+        if parent >= 0:
+            turn, place = world[parent][0] @ turn, world[parent][1] + world[parent][0] @ place
+        world.append((turn, place))
+        cursor += 60 + length
+    return dict(zip(names, world))
+
+
+def _human_growth(game, geom):
+    """How far each point of the human mesh moves at the end of the chest slider."""
+    from build_body import BONE_POSE_TYPE, CHEST_LARGE
+    pose = find_resource(game, BONE_POSE_TYPE, CHEST_LARGE)[0]
+    scales = {}
+    for i in range(struct.unpack_from('<I', pose, 48)[0]):
+        bone, = struct.unpack_from('<I', pose, 52 + 44 * i)
+        scales[bone] = np.array(struct.unpack_from('<3f', pose, 68 + 44 * i))
+    rest = _rest_pose(find_resource(game, RIG_TYPE, ADULT_RIG)[0])
+    places, bones = geom.get(POSITION).astype(float), geom.bones()
+    moved = np.zeros_like(places)
+    for name in BREASTS:
+        turn, place = rest[name]
+        share = ((geom.get(BONES) == bones.index(fnv32(name)))
+                 * (geom.get(WEIGHTS) / 255.0)).sum(axis=1)
+        local = (places - place) @ turn
+        moved += (local * scales[fnv32(name)]) @ turn.T * share[:, None]
+    return moved
+
+
+def _slider(game, name, key, shape, normals, robes=None):
+    """A slider and its two maps. All values are as stored: the game subtracts them."""
+    from build_body import (FEMALE_TEEN_TO_ELDER, SLIDER_MAP, SLIDER_TYPE, renamed_slider,
+                            replace_once)
+    robes = robes or (shape, normals)
+    bounds = used_bounds(shape, normals, *robes)
+    slider, resources = find_resource(game, SLIDER_TYPE, CHEST_OUT)[0], {}
+    for suffix, skin, robe in (('_Shape', shape, robes[0]), ('_Normals', normals, robes[1])):
+        target = fnv64(name + suffix)
+        resources[DMAP_TYPE, 0, target] = deformer_map(
+            skin, robe, suffix == '_Normals', FEMALE_TEEN_TO_ELDER, SLIDER_MAP, bounds)
+        slider = replace_once(slider, struct.pack('<Q', fnv64('yfChest_Out' + suffix)),
+                              struct.pack('<Q', target))
+    resources[SLIDER_TYPE, 0, key] = renamed_slider(slider, CHEST_OUT, key)
+    return resources
+
+
+def wolf_chest(game, human, human_geom):
+    """The resources of both sliders, or none without the Werewolves pack."""
+    from build_body import bleed
+    parts = find_casparts(game, PACK, PARTS.__contains__)
+    if len(parts) != len(PARTS):
         return {}
     wolf = MergedMesh(list(parts.values()))
-    stock = DeformerMap(find_resource(game, DMAP_TYPE, fnv64('yfBelly_Big_Shape'))[0])
-    points, covered = position_map(wolf, stock.width, stock.height)
-    # Maps store negated displacements: the game subtracts them.
-    push = _push(_height_field(human, wolf), points) * covered[..., None]
-    shape = -bleed(push, covered)
-    before = surface_normals(points)
-    change = blur(np.where(covered[..., None], surface_normals(points - shape) - before, 0))
-    change[(np.abs(blur(shape)) < 1e-4).all(axis=-1)] = 0
-    outward = np.sign((before * points * (1, 0, 1)).sum(axis=-1)[covered].sum())
-    maps = {'_Shape': shape, '_Normals': -bleed(change * outward, covered)}
-    bounds = used_bounds(*maps.values())
-    slider = find_resource(game, SLIDER_TYPE, CHEST_OUT)[0]
-    resources = {}
-    for suffix, values in maps.items():
-        name = fnv64('Gravida_WolfChest' + suffix)
-        resources[DMAP_TYPE, 0, name] = deformer_map(
-            values, values, suffix == '_Normals', FEMALE_TEEN_TO_ELDER, SLIDER_MAP, bounds)
-        slider = replace_once(slider, struct.pack('<Q', fnv64('yfChest_Out' + suffix)),
-                              struct.pack('<Q', name))
-    resources[SLIDER_TYPE, 0, WOLF_CHEST_SLIDER] = renamed_slider(
-        slider, CHEST_OUT, WOLF_CHEST_SLIDER)
+    beast, beast_normals = (DeformerMap(find_resource(game, DMAP_TYPE, key, PACK)[0])
+                            for key in (BEAST_SHAPE, BEAST_NORMALS))
+    size = beast.width, beast.height
+    points, covered = _raster(wolf, wolf.positions, *size)
+    window = bleed(_window(points)[..., None] * covered[..., None], covered)
+    undo = [-source.full(values) * window for source in (beast, beast_normals)
+            for values in (source.deltas, source.robe_deltas)]
+    resources = _slider(game, 'Gravida_WolfChest', WOLF_CHEST_SLIDER,
+                        undo[0], undo[2], (undo[1], undo[3]))
+
+    growth = _human_growth(game, human_geom)
+    before, after = (_vertex_normals(human, p) for p in (human.positions, human.positions + growth))
+    maps = []
+    for values in (growth, after - before):
+        spread, covered = _raster(human, values, *size)
+        maps.append(-bleed(spread, covered))
+    resources.update(_slider(game, 'Gravida_WolfGrowth', WOLF_GROWTH_SLIDER, *maps))
     return resources
+
+
+def _vertex_normals(mesh, positions):
+    corners = positions[mesh.faces]
+    flat = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    total = np.zeros_like(positions)
+    for corner in range(3):
+        np.add.at(total, mesh.faces[:, corner], flat)
+    total = mesh.average(total)
+    return total / (np.linalg.norm(total, axis=1, keepdims=True) + 1e-12)

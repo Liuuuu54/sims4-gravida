@@ -43,6 +43,7 @@ class BodyTests(unittest.TestCase):
         self.assertEqual(slider_id('yfBelly_Big_Shape'), slider_id('YFBELLY_big_shape'))
         self.assertEqual((CHEST, HIPS), (0x375948E94D9C1B07, 0x0EEA3B1F3C0811BA))
         self.assertEqual(body.WOLF_CHEST, slider_id('Gravida_WolfChest'))
+        self.assertEqual(body.WOLF_GROWTH, slider_id('Gravida_WolfGrowth'))
 
 
     def test_growth_is_noticed_three_times_and_fading_never(self):
@@ -86,9 +87,24 @@ class BodyTests(unittest.TestCase):
         self.assertEqual(amounts[CHEST], 0.05)
 
     def test_beast_form_chest_follows_and_stays_smooth(self):
-        self.assertEqual(body.with_wolf_chest({}), {body.WOLF_CHEST: 0.4})
-        self.assertEqual(body.with_wolf_chest(targets(1))[body.WOLF_CHEST], 0.7)
-        self.assertEqual(body.with_wolf_chest({CHEST: 0.7})[body.WOLF_CHEST], 0.75)
+        self.assertEqual(body.with_wolf_chest({}), {body.WOLF_CHEST: 1.0})
+        self.assertEqual(body.with_wolf_chest(targets(1))[body.WOLF_GROWTH], 0.5)
+        self.assertEqual(body.with_wolf_chest({CHEST: 0.5}, large=0.2)[body.WOLF_GROWTH], 0.7)
+        self.assertEqual(body.with_wolf_chest({CHEST: 0.7}, large=0.9)[body.WOLF_GROWTH], 1.0)
+        self.assertEqual(body.with_wolf_chest({}, small=1.0), {body.WOLF_CHEST: 0.3})
+
+    def test_beast_form_clothes_do_not_grow_twice(self):
+        self.assertNotIn(CHEST, body.with_wolf_chest({CHEST: 0.5, HIPS: 0.3}))
+
+    def test_beast_form_keeps_how_far_the_chest_has_grown(self):
+        for large in (0.0, 0.123, 0.374, 0.5):
+            for step in range(11):
+                amounts = {HIPS: 0.6}
+                if step:
+                    amounts[CHEST] = round(step * 0.05, 2)
+                beast = body.with_wolf_chest(amounts, large)
+                self.assertEqual(body.without_wolf_chest(beast, large), amounts)
+        self.assertEqual(body.without_wolf_chest({CHEST: 0.4}), {CHEST: 0.4})
 
     def test_nursing_names(self):
         for name in ('baby_Mixer_BabyFeed_Body_Succeed',

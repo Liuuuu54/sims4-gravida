@@ -10,10 +10,14 @@ that does nothing, and the mod's script moves the chest and hips itself.
 import argparse
 import os
 import struct
+import sys
 
 import numpy as np
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src'))
+
 from formats import DMAP_TYPE, BodyMesh, DeformerMap, find_resource, fnv64
+from geom import Geom
 from wolf_chest import wolf_chest
 from writer import deformer_map, used_bounds, write_package
 
@@ -149,7 +153,7 @@ def chest_and_hips(game):
     return resources
 
 
-def build(game, mesh):
+def build(game, mesh, geom):
     load = lambda name: DeformerMap(find_resource(game, DMAP_TYPE, fnv64(name))[0])
     shape, normals = load('yfBelly_Big_Shape'), load('yfBelly_Big_Normals')
     points, covered = position_map(mesh, shape.width, shape.height)
@@ -188,7 +192,7 @@ def build(game, mesh):
         table[at:at + 8] = struct.pack('<Q', new)
     resources[SIMDATA_TYPE, TABLE_GROUP, TABLE] = bytes(table)
     resources.update(chest_and_hips(game))
-    resources.update(wolf_chest(game, mesh))
+    resources.update(wolf_chest(game, mesh, geom))
     return resources
 
 
@@ -199,9 +203,9 @@ def main():
     parser.add_argument('--output', required=True)
     options = parser.parse_args()
     with open(options.mesh, 'rb') as handle:
-        mesh = BodyMesh(handle.read())
+        data = handle.read()
     os.makedirs(os.path.dirname(os.path.abspath(options.output)), exist_ok=True)
-    resources = build(options.game, mesh)
+    resources = build(options.game, BodyMesh(data), Geom(data))
     write_package(options.output, resources)
     for key, data in resources.items():
         print('{:08x}:{:08x}:{:016x} {} bytes'.format(*key, len(data)))

@@ -210,6 +210,47 @@ def _forms(output, _connection):
     return True
 
 
+def _dress(output, _connection):
+    """Put the clothes of the active Sim's human form on her occult form."""
+    from sims.occult.occult_enums import OccultType
+    info = _active_sim_info(_connection)
+    human = info.occult_tracker.get_occult_sim_info(OccultType.HUMAN)
+    clothes = (5, 6, 7, 8)  # full body, top, bottom, shoes
+    source = next(o for o in human.save_outfits().outfits if o.category == 0)
+    worn = [(b, p) for b, p in zip(source.body_types_list.body_types, source.parts.ids)
+            if b in clothes]
+    saved = info.save_outfits()
+    for outfit in saved.outfits:
+        if outfit.category != 0:
+            continue
+        kept = [(b, p) for b, p in zip(outfit.body_types_list.body_types, outfit.parts.ids)
+                if b not in clothes]
+        output('Gravida: had {}, wears {}'.format(len(outfit.parts.ids), worn))
+        for field, column in ((outfit.body_types_list.body_types, 0), (outfit.parts.ids, 1)):
+            del field[:]
+            field.extend(row[column] for row in kept + worn)
+    info.load_outfits(saved)
+    info.set_outfit_dirty(OutfitCategory.EVERYDAY)
+    info.set_current_outfit((OutfitCategory.EVERYDAY, 0))
+    info.resend_outfits()
+    return True
+
+
+def _mixer(key, output, _connection):
+    """Play one of the game's idle mixers, such as the pregnant ones, right now."""
+    from interactions.aop import AffordanceObjectPair
+    from interactions.context import InteractionContext
+    from interactions.priority import Priority
+    sim = _active_sim_info(_connection).get_sim_instance()
+    mixer = services.get_instance_manager(sims4.resources.Types.INTERACTION).get(key)
+    context = InteractionContext(sim, InteractionContext.SOURCE_SCRIPT, Priority.High)
+    source = sim.posture.source_interaction
+    pair = AffordanceObjectPair(mixer, sim, source.affordance, source)
+    output('Gravida: {} {}'.format(mixer.__name__, pair.interaction_factory(context)))
+    output('Gravida: {}'.format(pair.execute(context)))
+    return True
+
+
 def _parts(output, _connection):
     """List what the active Sim's body is made of."""
     info = _active_sim_info(_connection)
@@ -679,7 +720,8 @@ def _body(chest, hips, output, _connection):
         output('Gravida: no active Sim')
         return False
     own = [(hex(m.key), round(m.amount, 2)) for m in shape._read(sim_info).body_modifiers]
-    shape.set_amounts(sim_info, {shape.CHEST: chest, shape.HIPS: hips})
+    shape.set_amounts(sim_info, shape._for_form(
+        sim_info, {shape.CHEST: chest, shape.HIPS: hips}))
     output('Gravida: before {}, now {}'.format(own, shape.get_amounts(sim_info)))
     return True
 
@@ -853,6 +895,16 @@ def gravida_everyone(belly: float = 0.0, chest: float = 0.0, hips: float = 0.0, 
 @sims4.commands.Command('gravida.forms', command_type=_LIVE)
 def gravida_forms(_connection=None):
     return _run('gravida.forms', _forms, _connection)
+
+
+@sims4.commands.Command('gravida.dress', command_type=_LIVE)
+def gravida_dress(_connection=None):
+    return _run('gravida.dress', _dress, _connection)
+
+
+@sims4.commands.Command('gravida.mixer', command_type=_LIVE)
+def gravida_mixer(key: int = 13482, _connection=None):
+    return _run('gravida.mixer', _mixer, _connection, key)
 
 
 @sims4.commands.Command('gravida.parts', command_type=_LIVE)

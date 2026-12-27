@@ -166,7 +166,7 @@ Belly, hips and chest each have their own slider and their own cause:
 - The game caches bodies by their sliders and forgets the belly, so the belly has to be sent again after every slider change. Otherwise an old belly can reappear.
 - Dairy only works while an adult is pregnant or nursing: each dairy meal of the last day adds one step, up to three. Lactose-free food does not count.
 - **Adults only.** Teens are left out of everything in this mod, whatever other mods allow.
-- Werewolf beast form: the game keeps the chest flat, and its own beast chest slider moves it by only 0.5 cm. The body package adds a shape fitted to the adult human chest. Adult women always have some of it (0.4) and it follows the human chest up to 0.75, where it starts to look sharp. Turn it off with `wolf_form_chest` in the settings. Checked in game: the sliders follow pregnancy, dairy and nursing, and stay right through switching forms.
+- Werewolf beast form: her mesh has a chest, but the game puts a body shape over every female beast (map `bef5a7cf3ed74eae`) that widens the shoulders and flattens the chest. The body package has a slider that takes this back on the chest alone, and a second one that grows it like the human slider, up to about the same size (17.0 cm against 17.1). The human slider scales breast bones, which the beast mesh does not follow, so its effect is copied into a map. The size starts from what the player chose for this Sim, which the game stores but does not show, and pregnancy, dairy and nursing add to it. Turn it off with `wolf_form_chest` in the settings. Checked in game: the shape at several sizes, with a belly, idle movement, and switching back to human form. Also checked in clothes: usual, at term, largest, with a belly, and the small chest choice. The human chest slider must stay off in beast form, or clothes grow twice. Not checked: a whole pregnancy, and other animations.
 - Each occult form keeps a body of its own, and the game drops slider changes when a Sim switches. The mod carries its sliders over to the new form.
 - Built so far: growth with gestational age, dairy, nursing and the fade. Checked in game: one real glass of milk counts once, and nursing a newborn keeps the chest at 0.55. The hips do not follow diet yet.
 
@@ -299,6 +299,18 @@ Each phase must pass before the next one starts. Always test in a separate save.
 
 ### Phase 5: Prenatal care and occult pregnancies (v1.1)
 - Prenatal care first, since occult fetuses build on it. Done when two pregnancies played differently end with visibly different bellies and birth results.
+- Then fetal movement and practice contractions, which the occult differences build on. Both show as moods with a "(From ...)" line, never mention weeks, and forbid nothing:
+  - **Fetal movement**: from the second trimester, clearer later on. Strong when the baby does well, rarer when it does badly, livelier with several babies. More common at night, and it follows each occult type's moon phase. No morph: every slider change rebuilds the whole body, too slow for a kick.
+  - **Practice contractions**: from the second trimester, mild and rare; stronger and more common in the third. Tiredness and hard activity bring them on, rest and baths ease them, and pushing on makes them more frequent and harms the babies a little. They stop with rest while signs of early labor do not, and the texts must make that clear. A morph makes the belly tighter and rounder for a while, more so later in pregnancy. Try it small first, and keep only the mood if it looks bad.
+  - Animations come from the game and are not connected yet. Contractions: rubbing the back (`a_idle_pregnancy_rubBack_x`) when mild, and a short version of the labor idle `Buff_Pregnant_Labor` (76966) when stronger: hands on the belly, head back, breathing hard. Seen in game. Doubling over (`a_react_uncomfortable_high_slumpGrabBelly_x`) and bending back (`a_react_uncomfortable_backBend_x`) from the base game are other options, and deep breaths from Outdoor Retreat (`a_react_deepBreaths_x`) suit the relief.
+  - Animations for movement, none seen in game yet:
+    - Base game: rubbing the belly with one hand at the microwave (`a2o_microwave_run_rubTummy_x`), and the pregnant portrait poses with both hands on the belly (`a_portraitThumbnail_pregnant_01_x`, `02`).
+    - Get to Work: looking over one's own belly (`a_alien_pregnancy_inspectStomach_x`, three versions). Made for a pregnant belly, so the best fit.
+    - Cool Kitchen Stuff: rubbing the belly after ice cream (`a_react_iceCeam_rubTummy_x`, spelled like that in the game).
+    - By occult type: humming for mermaids (`a_mermaid_idle_humToSelf_x`), thirst for vampires (`a_vampire_thirstMotive_idle_x`).
+    - Others feel the baby through the game's own touch belly social.
+    - Not used: the hungry rub and pat have a growling stomach sound, and the pregnant idle `Buff_Pregnant_Idle` (11325) is morning sickness in the first trimester.
+  - The list comes from hand targets. 3,238 animations in the game put a hand on `BellyTarget` or `frontBellyTarget`, most of them in passing, while talking or dancing. Labor, touching the belly and looking over the belly all use `frontBellyTarget`, so prefer those, and check that the hands move out with the belly.
 - Vampires and werewolves first, then aliens and fairies, then mermaids and spellcasters. Move on once a pair is fun.
 - Done when: a player can guess the baby's occult type from the pregnancy alone, without notifications.
 
@@ -312,7 +324,7 @@ Each phase must pass before the next one starts. Always test in a separate save.
   1. Separate belly shapes for multiples, on top of the base shape
   2. Fetal movement, belly holding and other actions missing from Pandasama and Pregnancy In Motion
   3. Occult visuals, such as a glowing belly for a spellcaster fetus
-- An optional file with a denser chest mesh for the beast form of female werewolves. A script can make it without Blender. It only helps bare skin, since clothes have meshes of their own.
+- Done, ahead of this phase: an optional file with a denser chest mesh for the beast form of female werewolves (`tools/morph/wolf_mesh.py`), 3,204 to 4,042 triangles. Made by a script, without Blender. It only helps bare skin seen up close, since clothes and distant models have meshes of their own. Checked in game.
 - No remakes of birth or stretching animations.
 
 ### A separate mod: alien and mermaid perk trees (after v1.2)

@@ -14,14 +14,16 @@ from sims.sim_info_types import Age
 from zone import Zone
 
 from gravida import moods, settings
-from gravida.body import CHEST, HIPS, WOLF_CHEST, next_amounts, noticed, with_wolf_chest
+from gravida.body import (CHEST, HIPS, WOLF_CHEST, WOLF_GROWTH, WOLF_LARGE, WOLF_SMALL,
+                          next_amounts, noticed, with_wolf_chest,
+                          without_wolf_chest)
 from gravida.hooks import replace, run_after
 from gravida.marks import outgrow
 from gravida.milk import is_nursing
 from gravida.pregnancy import dairy_meals, gestational_age, update_belly, update_care
 
 logger = sims4.log.Logger('Gravida')
-OURS = (CHEST, HIPS, WOLF_CHEST)
+OURS = (CHEST, HIPS, WOLF_CHEST, WOLF_GROWTH)
 last_result = 'has not run'
 
 
@@ -71,19 +73,30 @@ def _has_sliders(sim_info):
     return sim_info.is_human and sim_info.is_female and sim_info.age >= Age.YOUNGADULT
 
 
+def _own_chest(sim_info):
+    """The large and small chest amounts the player chose for the beast form."""
+    own = {m.key: m.amount for m in _read(sim_info).body_modifiers}
+    return own.get(WOLF_LARGE, 0.0), own.get(WOLF_SMALL, 0.0)
+
+
+def _chest_and_hips(sim_info):
+    """How far her chest and hips have grown, in whichever form she is."""
+    return without_wolf_chest(get_amounts(sim_info), _own_chest(sim_info)[0])
+
+
 def _for_form(sim_info, amounts):
     """The sliders for the form she is in, from the chest and hips amounts."""
-    amounts = {k: v for k, v in amounts.items() if v > 0 and k != WOLF_CHEST}
+    amounts = {k: v for k, v in amounts.items() if v > 0}
     if (sim_info.current_occult_types == OccultType.WEREWOLF and _has_sliders(sim_info)
             and settings.get('wolf_form_chest')):
-        return with_wolf_chest(amounts)
+        return with_wolf_chest(amounts, *_own_chest(sim_info))
     return amounts
 
 
 def _switch_form(original, tracker, occult_type):
     """Each form keeps a body of its own; carry our sliders over to the new one."""
     sim_info = tracker._sim_info
-    amounts = get_amounts(sim_info)
+    amounts = _chest_and_hips(sim_info)
     original(tracker, occult_type)
     try:
         amounts = _for_form(sim_info, amounts)
@@ -95,16 +108,17 @@ def _switch_form(original, tracker, occult_type):
 
 def update(sim_info, hour):
     """Returns True when the Sim's body changed."""
-    current = get_amounts(sim_info)
+    current = _chest_and_hips(sim_info)
     grows = _has_sliders(sim_info)
     age = gestational_age(sim_info) if grows else None
     nursing = grows and is_nursing(sim_info)
     dairy = dairy_meals(sim_info)
     dairy_before, _dairy[sim_info.sim_id] = _dairy.get(sim_info.sim_id, 0), dairy
-    amounts = _for_form(sim_info, next_amounts(current, age, hour, nursing, dairy))
-    if amounts == current:
+    amounts = next_amounts(current, age, hour, nursing, dairy)
+    sliders = _for_form(sim_info, amounts)
+    if sliders == get_amounts(sim_info):
         return False
-    set_amounts(sim_info, amounts)
+    set_amounts(sim_info, sliders)
     felt = {part: part for part in noticed(current, amounts)}
     if amounts.get(CHEST, 0.0) > current.get(CHEST, 0.0):
         if dairy > dairy_before:

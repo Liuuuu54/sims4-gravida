@@ -16,8 +16,12 @@ def slider_id(name):
 
 CHEST = slider_id('Gravida_Chest')
 HIPS = slider_id('Gravida_Hips')
-# The game keeps a female werewolf's beast form flat, so it has its own slider.
+# The game flattens the chest of a female werewolf's beast form. The first slider
+# takes that back, the second grows it like the human one.
 WOLF_CHEST = slider_id('Gravida_WolfChest')
+WOLF_GROWTH = slider_id('Gravida_WolfGrowth')
+# The beast form's own chest sliders. The game stores them but they do nothing.
+WOLF_LARGE, WOLF_SMALL = 0xE2DF3A02D4EC8AEA, 0xBFB3A09D9BA7F89D
 
 CHEST_AT_TERM = 0.5
 # The rest of the slider is kept for weight gained from eating too much.
@@ -26,8 +30,8 @@ HIPS_AT_TERM = 0.6
 CHEST_NURSING = 0.55
 # Each dairy meal of the last day adds a step, up to this many.
 MOST_DAIRY = 3
-# In beast form: always, at a full chest slider, and where the shape gets sharp.
-WOLF_ALWAYS, WOLF_GROWTH, WOLF_MOST = 0.4, 0.6, 0.75
+# How much of the flat shape stays on a beast form made with the smallest chest.
+WOLF_FLAT = 0.7
 # Every change makes the game rebuild the Sim's body, so move in small steps.
 STEP = 0.05
 # One step back every this many hours after birth: about five days.
@@ -58,11 +62,26 @@ def targets(age):
     }
 
 
-def with_wolf_chest(amounts):
-    """The same amounts with a beast form chest that follows the human one."""
-    chest = WOLF_ALWAYS + WOLF_GROWTH * amounts.get(CHEST, 0.0)
-    result = dict(amounts)
-    result[WOLF_CHEST] = round(min(chest, WOLF_MOST), 2)
+def with_wolf_chest(amounts, large=0.0, small=0.0):
+    """The same amounts with a beast form chest that follows the human one.
+
+    large and small are what the player chose for this Sim's own chest. The human
+    slider is left out: it still works on clothes, which would grow twice.
+    """
+    result = {k: v for k, v in amounts.items() if k != CHEST}
+    result[WOLF_CHEST] = round(1 - WOLF_FLAT * min(small, 1.0), 2)
+    growth = round(min(large + amounts.get(CHEST, 0.0), 1.0), 2)
+    if growth > 0:
+        result[WOLF_GROWTH] = growth
+    return result
+
+
+def without_wolf_chest(amounts, large=0.0):
+    """The chest and hips amounts behind those of with_wolf_chest."""
+    result = {k: v for k, v in amounts.items() if k in (CHEST, HIPS)}
+    chest = _in_steps(amounts.get(WOLF_GROWTH, 0.0) - large)
+    if CHEST not in result and chest > 0:
+        result[CHEST] = chest
     return result
 
 

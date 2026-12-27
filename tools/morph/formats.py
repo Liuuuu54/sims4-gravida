@@ -35,10 +35,11 @@ def package_entries(handle):
         yield kind, group, high << 32 | low, start, size & 0x7FFFFFFF, compression
 
 
-def find_resource(game, kind, instance):
+def find_resource(game, kind, instance, pack=None):
     """Return a client resource, preferring patched (Delta) data."""
-    packages = (sorted(glob.glob(os.path.join(game, 'Data/Client/ClientDelta*.package')))
-                + sorted(glob.glob(os.path.join(game, 'Data/Client/ClientFull*.package'))))
+    delta, full = ('Delta/' + pack, pack) if pack else ('Data/Client',) * 2
+    packages = (sorted(glob.glob(os.path.join(game, delta, 'ClientDelta*.package')))
+                + sorted(glob.glob(os.path.join(game, full, 'ClientFull*.package'))))
     for path in packages:
         with open(path, 'rb') as handle:
             for entry in list(package_entries(handle)):

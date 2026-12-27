@@ -6,6 +6,7 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILT = ('Gravida.ts4script', 'Gravida_Tuning.package', 'Gravida_Body.package')
+OPTIONAL = ('Gravida_WolfMesh.package',)
 DOCUMENTS = ('README.md', 'README.zh-TW.md', 'CHANGELOG.md', 'LICENSE')
 
 
@@ -16,6 +17,7 @@ def version():
 
 def main():
     files = [(os.path.join(ROOT, 'dist', name), 'Gravida/' + name) for name in BUILT]
+    files += [(os.path.join(ROOT, 'dist', name), 'Optional/' + name) for name in OPTIONAL]
     files += [(os.path.join(ROOT, name), name) for name in DOCUMENTS]
     missing = [path for path, _ in files if not os.path.exists(path)]
     if missing:

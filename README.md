@@ -32,7 +32,9 @@ Mods/Gravida/Gravida_Tuning.package   birth traits, moods and texts
 Mods/Gravida/Gravida_Body.package     belly, chest and hip shapes
 ```
 
-Install all three. To check, open the cheat console (Ctrl+Shift+C) and type `gravida.status`.
+Install all three. `Optional/Gravida_WolfMesh.package` makes the bare chest of female werewolves rounder in beast form. It needs the Werewolves pack and does not work together with other mods that replace that body. Put it in the same folder if you want it.
+
+To check, open the cheat console (Ctrl+Shift+C) and type `gravida.status`.
 
 **Update:** replace the three files and keep `gravida_settings.json`.
 
@@ -69,7 +71,7 @@ The first two also hold back the matching events of Pandasama's Childbirth Mod w
 - The WickedWhims connection was tested by calling its pregnancy roll, not through a played scene.
 - Four babies at once were born correctly; five and six were not tried.
 - A full household leaves no room for extra babies.
-- The werewolf chest looks a little angular at its largest.
+- The werewolf chest looks a little angular without the optional file.
 - Game updates can break script mods. Take the mod out after an update until you know it works.
 
 Report problems under [Issues](https://github.com/Liuuuu54/sims4-gravida/issues), with the game version, your other mods, what `gravida.status` says and the `lastException` file if there is one.

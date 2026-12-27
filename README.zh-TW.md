@@ -32,7 +32,9 @@ Mods/Gravida/Gravida_Tuning.package   出生特徵、心情和文字
 Mods/Gravida/Gravida_Body.package     孕肚、胸部和臀部的形狀
 ```
 
-三個檔案都要裝。想確認有沒有生效，按 Ctrl+Shift+C 開啟作弊碼視窗，輸入 `gravida.status`。
+三個檔案都要裝。`Optional/Gravida_WolfMesh.package` 是選配，讓女狼人裸身狼形的胸部更圓。它需要狼人資料片，不能和其他替換這個身體的 mod 一起用。想要的話，放進同一個資料夾。
+
+想確認有沒有生效，按 Ctrl+Shift+C 開啟作弊碼視窗，輸入 `gravida.status`。
 
 **更新**：換掉這三個檔案，保留 `gravida_settings.json`。
 
@@ -69,7 +71,7 @@ Mods/Gravida/Gravida_Body.package     孕肚、胸部和臀部的形狀
 - WickedWhims 是直接呼叫它的懷孕判定來測的，沒有實際跑過場景。
 - 四胞胎出生正常，五胞胎和六胞胎沒試過。
 - 家庭人數已滿時，不會再多懷一胎。
-- 狼形胸部在最大時，看起來有點稜角。
+- 沒裝選配檔時，狼形胸部看起來有點稜角。
 - 遊戲更新可能讓腳本 mod 失效。更新後請先移除，確認沒問題再放回去。
 
 有問題請到 [Issues](https://github.com/Liuuuu54/sims4-gravida/issues) 回報，附上遊戲版本、其他 mod、`gravida.status` 的內容，以及 `lastException` 檔案（如果有）。
