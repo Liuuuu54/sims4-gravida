@@ -26,18 +26,21 @@ SLIDER_MAP = 9
 FEMALE_TEEN_TO_ELDER = 0x2078
 PREGNANT_REGION, BELLY_REGION = 28, 23
 
-FORWARD = 0.85  # share of the stock forward push that is kept
-WIDTH = 0.040   # extra outward push at the flanks and upper abdomen, in metres
+FORWARD = 0.80  # share of the stock forward push that is kept
+WIDTH = 0.030   # extra outward push at the flanks and upper abdomen, in metres
 
 
 def outward_push(points):
     """Displacement of base body points, in metres, before scaling by WIDTH."""
     x, y, z = np.moveaxis(points, -1, 0)
-    torso = (np.abs(x) < 0.2) & (y > 0.95) & (y < 1.36)
+    torso = (np.abs(x) < 0.2) & (y > 0.95) & (y < 1.4)
     angle = np.degrees(np.arctan2(np.abs(x), z + 0.01))  # 0 = front, 90 = side
-    above_hips = np.clip((y - 1.03) / 0.07, 0, 1)
-    flank = np.exp(-((angle - 60) / 38) ** 2) * np.exp(-((y - 1.15) / 0.085) ** 2)
-    upper = np.exp(-(angle / 60) ** 2) * np.exp(-((y - 1.23) / 0.06) ** 2) * 0.7
+    # Fade in slowly above the hips and spread over a tall band. A narrow band
+    # leaves a sharp ridge around the waist at large belly sizes.
+    rise = np.clip((y - 0.97) / 0.18, 0, 1)
+    above_hips = rise * rise * (3 - 2 * rise)
+    flank = np.exp(-((angle - 45) / 36) ** 2) * np.exp(-((y - 1.17) / 0.13) ** 2)
+    upper = np.exp(-(angle / 60) ** 2) * np.exp(-((y - 1.25) / 0.08) ** 2) * 0.5
     radial = np.stack([x, np.zeros_like(x), z + 0.01], axis=-1)
     radial /= np.linalg.norm(radial, axis=-1, keepdims=True) + 1e-9
     return radial * ((flank + upper) * above_hips * torso)[..., None]
