@@ -191,7 +191,9 @@ At most two differences per occult, and each must pass the no-mood-only rule. Ne
   - `create_offspring_data`: run the original, then append the extra fetuses
   - `create_sim_info`: swap in the fetus's own father and origin for that call, and always restore them
   - `clear_pregnancy`: clear the ledger
-- **Saving**: the game's format has no room for this, so keep a separate JSON file per save, checked against `_seed`. On a mismatch, fall back to base game behavior. Never damage a save.
+- **Saving**: the ledger travels inside the game's own save, as extra numbers after the two parent ids. The game only reads the first two.
+- **Extra babies**: for each one the game is briefly shown that fetus's father and seed, so genetics, traits, family tree and relationships come from the game's own code.
+- **What is fixed when**: occult type and other inherited traits at conception, sex at the end of the first trimester (diet can change it until then). MC Command Center picks a new seed after every conception, so the ledger follows it early on and puts the old seed back later.
 - **Removing restrictions**: after the game loads, turn human pregnancy conditions into ones that always pass. Pet conditions, other mods' own interactions, deaths, conception (until phase 2) and content chosen by pregnancy, such as doctor visits, are left alone.
 
 Phase 1 scanned all 35,983 interactions, expansion packs included, with `sims4me_pregnantsimscandomore` installed. 517 were flagged, including false positives such as gender options and other mods' own interactions. The real leftovers:
@@ -218,7 +220,7 @@ No pack is required. The core refers to base game tuning only.
 3. Whether Pandasama's birth flow accepts four or more babies. Its published home birth animations cover twins and triplets.
 4. Whether genetic data survives if a father dies, moves away or is culled before the birth.
 5. Whether unblocked interactions misbehave when they lack suitable animations.
-6. Whether occult type can be fixed at conception and enforced at birth.
+6. ~~Whether occult type can be fixed at conception and enforced at birth.~~ Yes, checked in game.
 7. How to advance the base game's pregnancy stages when a fetus grows faster than normal.
 
 ## 5. Phases and acceptance criteria
@@ -237,6 +239,8 @@ Each phase must pass before the next one starts. Always test in a separate save.
   - A human mother with vampire and werewolf fathers gets each occult type rolled separately
   - The ledger is unchanged after saving, quitting and reloading
   - With the mod removed, the save still loads and the Sim can give birth
+- In game so far: a man and a vampire as fathers, three babies, born both directly and at a bassinet with Pandasama, MCCC and WickedWhims installed. Parents, relationships, sex and occult type all matched the ledger, which also survived saving and quitting. A full household refuses extra babies.
+- Still to check: the bassinet birth and save reload again since sex and occult type were fixed in the ledger, superfetation in game, a werewolf father, and removing the mod.
 
 ### Phase 3: Remove restrictions
 - Built from the phase 1 list, with an exclusion list. Started early: in game, the shared pregnancy tests pass at every stage, labor included, and deaths are blocked only in labor. Individual interactions have not been played through yet.

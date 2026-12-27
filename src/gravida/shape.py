@@ -1,6 +1,4 @@
 """Move the chest and hips of pregnant Sims, and back again after birth."""
-from functools import wraps
-
 import alarms
 import clock
 import services
@@ -11,6 +9,8 @@ from sims.sim_info_types import Age
 from zone import Zone
 
 from gravida.body import CHEST, HIPS, next_amounts
+from gravida.hooks import run_after
+from gravida.pregnancy import gestational_age, update_belly
 
 logger = sims4.log.Logger('Gravida')
 OURS = (CHEST, HIPS)
@@ -57,16 +57,6 @@ def set_amounts(sim_info, amounts):
     sim_info.pregnancy_progress = sim_info.pregnancy_progress
 
 
-def gestational_age(sim_info):
-    """0 to 1, or None when the Sim is not pregnant."""
-    if not sim_info.is_pregnant:
-        return None
-    commodity = sim_info.pregnancy_tracker.PREGNANCY_COMMODITY_MAP.get(sim_info.species)
-    tracker = sim_info.get_tracker(commodity) if commodity is not None else None
-    stat = tracker.get_statistic(commodity) if tracker is not None else None
-    return stat.get_value() / stat.max_value if stat is not None else 0.0
-
-
 def _has_sliders(sim_info):
     # The hips are only made for female bodies. The base game has no teen pregnancy.
     return sim_info.is_human and sim_info.is_female and sim_info.age >= Age.YOUNGADULT
@@ -91,27 +81,12 @@ def _update_all(_=None):
     changed, failures = 0, []
     for sim in list(services.sim_info_manager().instanced_sims_gen()):
         try:
-            changed += update(sim.sim_info, hour)
+            changed += update(sim.sim_info, hour) | update_belly(sim.sim_info)
         except Exception as error:
             failures.append(repr(error))
             logger.exception('Could not update a body')
     last_result = 'hour {}, {} changed, {} failures {}'.format(
         hour, changed, len(failures), failures[:1] or '')
-
-
-def _wrap(cls, name, after):
-    """Run after(self) once the original method is done, never breaking it."""
-    original = getattr(cls, name)
-
-    @wraps(original)
-    def wrapper(self, *args, **kwargs):
-        result = original(self, *args, **kwargs)
-        try:
-            after(self)
-        except Exception:
-            logger.exception('Failed after {}', name)
-        return result
-    setattr(cls, name, wrapper)
 
 
 def _start(_zone):
@@ -128,5 +103,5 @@ def _forget_inherited(sim_info):
         set_amounts(sim_info, {})
 
 
-_wrap(Zone, 'on_loading_screen_animation_finished', _start)
-_wrap(SimInfoBaseWrapper, 'apply_genetics', _forget_inherited)
+run_after(Zone, 'on_loading_screen_animation_finished', _start)
+run_after(SimInfoBaseWrapper, 'apply_genetics', _forget_inherited)

@@ -91,5 +91,71 @@ class GrowthTests(unittest.TestCase):
         self.assertEqual(Ledger.from_data(data).to_data(), ledger.to_data())
 
 
+class GameSyncTests(unittest.TestCase):
+    def test_known_babies_keep_their_care(self):
+        ledger = Ledger()
+        ledger.sync_first([(11, True), (22, False)], father_id=1, conceived_at=0)
+        ledger.fetuses[1].care(0.05)
+        size = ledger.fetuses[1].size
+        ledger.add(5, 2, 33, True)
+        ledger.sync_first([(11, False), (22, False), (22, False)], 1, 0)
+        self.assertEqual([f.seed for f in ledger.fetuses], [11, 22, 22, 33])
+        self.assertEqual(ledger.fetuses[1].size, size)
+        self.assertFalse(ledger.fetuses[0].is_male)
+        self.assertEqual([f.extra for f in ledger.fetuses], [False, False, False, True])
+
+    def test_sex_settles_after_the_first_trimester(self):
+        ledger = Ledger()
+        ledger.sync_first([(1, True)], 1, 0)
+        ledger.sync_first([(1, False)], 1, 0)
+        self.assertFalse(ledger.fetuses[0].is_male)
+        self.assertEqual(ledger.unsettled(), [])
+        ledger.grow_to(0.4)
+        for fetus in ledger.unsettled():
+            fetus.sex_settled = True
+        ledger.sync_first([(1, True)], 1, 0)
+        self.assertFalse(ledger.fetuses[0].is_male)
+        self.assertEqual(ledger.unsettled(), [])
+
+    def test_another_mod_rerolls_the_seed(self):
+        ledger = Ledger()
+        ledger.sync_first([(1, True)], 1, 0, game_seed=50)
+        self.assertTrue(ledger.is_outdated(60))
+        self.assertIsNone(ledger.seed_to_restore(60))  # early: follow the new one
+        ledger.fetuses[0].sex_settled = True
+        self.assertEqual(ledger.seed_to_restore(60), 50)
+        self.assertIsNone(ledger.seed_to_restore(50))
+
+    def test_identical_twins_inherit_the_same(self):
+        ledger = Ledger()
+        ledger.sync_first([(1, True)], 1, 0)
+        twins = ledger.add(5, 2, 9, True, identical=2)
+        self.assertEqual(ledger.inherit(ledger.fetuses[0], [7]), [7])
+        self.assertEqual(ledger.inherit(twins[0], [8]), [8])
+        self.assertEqual(ledger.inherit(twins[1], [7]), [8])
+        self.assertEqual(ledger.inherit(twins[0], [6]), [8])  # never rolled again
+
+    def test_grow_to_keeps_the_gap(self):
+        ledger = Ledger()
+        ledger.sync_first([(1, True)], 1, 0)
+        ledger.grow_to(0.3)
+        ledger.add(30, 2, 2, True)
+        ledger.grow_to(0.8)
+        ledger.grow_to(0.5)  # never goes back
+        self.assertAlmostEqual(ledger.fetuses[0].age, 0.8)
+        self.assertAlmostEqual(ledger.fetuses[1].age, 0.5)
+
+    def test_numbers_survive_saving(self):
+        ledger = Ledger()
+        ledger.sync_first([(2 ** 32 - 1, True)], 2 ** 63 + 5, 12.25)
+        ledger.add(20, 2 ** 60, 7, False, occult=5)
+        numbers = ledger.to_numbers()
+        self.assertTrue(all(0 <= n < 2 ** 64 for n in numbers))
+        self.assertEqual(Ledger.from_numbers(numbers).to_data(), ledger.to_data())
+        self.assertIsNone(Ledger.from_numbers([]))
+        self.assertIsNone(Ledger.from_numbers([5, 6]))
+        self.assertIsNone(Ledger.from_numbers(numbers[:-2]))
+
+
 if __name__ == '__main__':
     unittest.main()

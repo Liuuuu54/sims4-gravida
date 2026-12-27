@@ -32,6 +32,7 @@ except ImportError:
 MAX_BELLY = 3.0
 SCAN_SECONDS = 45
 LABOR_STATE = 75273  # Pregnant_InLabor
+DELIVER_BABY = 13070  # bassinet_DeliverBaby
 # Development only: when this file sits next to the mod, scan during startup.
 AUTOSCAN_FLAG = 'gravida_autoscan.flag'
 _original_progress = {}
@@ -127,6 +128,10 @@ def _cast(output, _connection):
     from sims.sim_spawner import SimCreator, SimSpawner
     client = services.client_manager().get(_connection)
     household, position = client.household, client.active_sim.position
+    for info in [i for i in household if i.first_name == 'Teen']:  # from older test saves
+        if info.get_sim_instance() is not None:
+            info.get_sim_instance().destroy(cause='gravida cast')
+        info.remove_permanently()
     existing = {info.first_name for info in household}
     for name, gender, age, occult in (
             ('Werewolf', Gender.FEMALE, Age.YOUNGADULT, OccultType.WEREWOLF),
@@ -222,6 +227,154 @@ def _parts(output, _connection):
     with open(os.path.join(_output_folder(), 'gravida_parts.txt'), 'a') as handle:
         handle.write('\n'.join(lines) + '\n\n')
     output('Gravida: wrote gravida_parts.txt')
+    return True
+
+
+def _describe(sim_info):
+    """The mother's ledger as text lines."""
+    from gravida import pregnancy
+    ledger = pregnancy.get_ledger(sim_info)
+    if ledger is None:
+        return ['no ledger']
+    lines = []
+    for fetus in ledger.fetuses:
+        father = services.sim_info_manager().get(fetus.father_id)
+        lines.append('{} {} father {} age {:.3f} size {:.3f} seed {} conceived {:.1f} occult {}'.format(
+            'extra' if fetus.extra else 'first', 'boy' if fetus.is_male else 'girl',
+            father.first_name if father else fetus.father_id, fetus.age, fetus.size,
+            fetus.seed, fetus.conceived_at, fetus.occult))
+    lines.append('belly wanted {:.3f} shown {:.3f}'.format(
+        ledger.belly(), sim_info.pregnancy_progress or 0))
+    return lines
+
+
+def _log(lines, output):
+    with open(os.path.join(_output_folder(), 'gravida_ledger.txt'), 'a', encoding='utf-8') as handle:
+        handle.write('\n'.join(lines) + '\n\n')
+    for line in lines:
+        output(line)
+    return True
+
+
+def _ledger(output, _connection):
+    sim_info = _active_sim_info(_connection)
+    return _log([sim_info.first_name] + _describe(sim_info), output)
+
+
+def _make_room():
+    from sims.household import Household
+    Household.MAXIMUM_SIZE = 16  # only until the game is closed
+
+
+def _two_fathers(output, _connection):
+    """Make the active Sim pregnant by one man, then add a vampire's twins."""
+    from gravida import pregnancy
+    from sims.occult.occult_enums import OccultType
+    from sims.sim_info_types import Age, Gender
+    from sims.sim_spawner import SimCreator, SimSpawner
+    mother = _active_sim_info(_connection)
+    if mother.is_pregnant:
+        output('Gravida: already pregnant')
+        return False
+    _make_room()
+    fathers = []
+    for name, occult in (('Fatherone', None), ('Fathertwo', OccultType.VAMPIRE)):
+        infos, _ = SimSpawner.create_sim_infos(
+            (SimCreator(gender=Gender.MALE, age=Age.YOUNGADULT, first_name=name,
+                        last_name='Gravida'),), creation_source='gravida test fathers')
+        if occult is not None:
+            infos[0].occult_tracker.add_occult_type(occult)
+        fathers.append(infos[0])
+    mother.pregnancy_tracker.start_pregnancy(mother, fathers[0])
+    lines = ['start ' + mother.first_name] + _describe(mother)
+    added = pregnancy.conceive(mother, fathers[1], identical=2)
+    lines += ['added {}'.format(len(added))] + _describe(mother)
+    return _log(lines, output)
+
+
+def _age(value, output, _connection):
+    """Move the active Sim's pregnancy to an age from 0 to 1."""
+    from gravida import pregnancy
+    sim_info = _active_sim_info(_connection)
+    commodity = sim_info.pregnancy_tracker.PREGNANCY_COMMODITY_MAP.get(sim_info.species)
+    stat = sim_info.get_tracker(commodity).get_statistic(commodity)
+    stat.set_value(stat.max_value * value)
+    pregnancy.update_belly(sim_info)
+    return _log(['age {}'.format(value)] + _describe(sim_info), output)
+
+
+def _babies(output, _connection):
+    """List the active Sim's children: parents, occult, traits, relationship."""
+    mother = _active_sim_info(_connection)
+    manager = services.sim_info_manager()
+    lines = ['children of {}, pregnant {}'.format(mother.first_name, mother.is_pregnant)]
+    for info in list(manager.values()):
+        parents = [manager.get(i) for i in info.genealogy.get_parent_sim_ids_gen()]
+        if mother not in parents:
+            continue
+        lines.append('{} {!r} {!r} parents {} occult {!r} household {} traits {}'.format(
+            info.first_name, info.gender, info.age,
+            [p.first_name if p else None for p in parents], info.occult_types,
+            info.household is mother.household,
+            ' '.join(t.__name__ for t in info.trait_tracker.equipped_traits
+                     if 'ccult' in t.__name__ or 'ersonality' in str(t.trait_type)
+                     or 'ERSONALITY' in str(t.trait_type))))
+        for other in parents:
+            if other is not None:
+                bits = info.relationship_tracker.get_all_bits(other.sim_id)
+                lines.append('  to {}: {}'.format(
+                    other.first_name, ' '.join(sorted(b.__name__ for b in bits))))
+    return _log(lines, output)
+
+
+def _birth(output, _connection):
+    """Give birth at once, the way the game does for Sims out of sight."""
+    _make_room()
+    mother = _active_sim_info(_connection)
+    tracker = mother.pregnancy_tracker
+    sims = tracker._create_and_name_offspring()
+    tracker.complete_pregnancy(sims)
+    tracker.clear_pregnancy()
+    return _babies(output, _connection)
+
+
+def _flip(output, _connection):
+    """Push the game's gender chance to each end and see what would be born."""
+    from sims.sim_info_types import Gender
+    sim_info = _active_sim_info(_connection)
+    tracker = sim_info.pregnancy_tracker
+    stat = sim_info.get_statistic(tracker.GENDER_CHANCE_STAT)
+    original = stat.get_value()
+    lines = ['{} is {} from {} to {}'.format(
+        tracker.GENDER_CHANCE_STAT.__name__, original, stat.min_value, stat.max_value)]
+    for value in (stat.min_value, stat.max_value, original):
+        stat.set_value(value)
+        tracker.create_offspring_data()
+        lines.append('{}: {}'.format(value, ' '.join(
+            'boy' if d.gender == Gender.MALE else 'girl' for d in tracker._offspring_data)))
+        tracker._offspring_data = []
+    before = _describe(sim_info)
+    tracker._seed += 1  # what another mod's reroll looks like
+    lines.append('same after a reroll: {}'.format(_describe(sim_info) == before))
+    return _log(lines, output)
+
+
+def _deliver(output, _connection):
+    """Send the active Sim to give birth at a bassinet, the normal way."""
+    from interactions.context import InteractionContext
+    from interactions.priority import Priority
+    from objects.system import create_object
+    from sims.baby.baby_tuning import BabyTuning
+    _make_room()
+    sim = _active_sim_info(_connection).get_sim_instance()
+    bassinet = create_object(next(iter(BabyTuning.BABY_BASSINET_DEFINITION_MAP.values())))
+    spot = sims4.math.Vector3(sim.position.x, sim.position.y, sim.position.z + 2)
+    bassinet.location = sims4.math.Location(
+        sims4.math.Transform(spot, sim.orientation), sim.routing_surface)
+    affordance = services.get_instance_manager(
+        sims4.resources.Types.INTERACTION).get(DELIVER_BABY)
+    context = InteractionContext(sim, InteractionContext.SOURCE_SCRIPT, Priority.High)
+    output('Gravida: {}'.format(sim.push_super_affordance(affordance, bassinet, context)))
     return True
 
 
@@ -412,6 +565,41 @@ def gravida_forms(_connection=None):
 @sims4.commands.Command('gravida.parts', command_type=_LIVE)
 def gravida_parts(_connection=None):
     return _run('gravida.parts', _parts, _connection)
+
+
+@sims4.commands.Command('gravida.ledger', command_type=_LIVE)
+def gravida_ledger(_connection=None):
+    return _run('gravida.ledger', _ledger, _connection)
+
+
+@sims4.commands.Command('gravida.two_fathers', command_type=_LIVE)
+def gravida_two_fathers(_connection=None):
+    return _run('gravida.two_fathers', _two_fathers, _connection)
+
+
+@sims4.commands.Command('gravida.age', command_type=_LIVE)
+def gravida_age(value: float = 0.0, _connection=None):
+    return _run('gravida.age', _age, _connection, value)
+
+
+@sims4.commands.Command('gravida.babies', command_type=_LIVE)
+def gravida_babies(_connection=None):
+    return _run('gravida.babies', _babies, _connection)
+
+
+@sims4.commands.Command('gravida.birth', command_type=_LIVE)
+def gravida_birth(_connection=None):
+    return _run('gravida.birth', _birth, _connection)
+
+
+@sims4.commands.Command('gravida.flip', command_type=_LIVE)
+def gravida_flip(_connection=None):
+    return _run('gravida.flip', _flip, _connection)
+
+
+@sims4.commands.Command('gravida.deliver', command_type=_LIVE)
+def gravida_deliver(_connection=None):
+    return _run('gravida.deliver', _deliver, _connection)
 
 
 @sims4.commands.Command('gravida.body', command_type=_LIVE)
