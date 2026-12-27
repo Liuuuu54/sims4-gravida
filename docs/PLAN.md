@@ -55,7 +55,7 @@ All numbers are configurable defaults, to be settled after testing.
 ### Conception
 
 - **Superfecundation**: another conception within 24 Sim hours of the first. Both count as the same gestational age.
-- **Superfetation**: another conception after 24 hours. The new fetus ages from its own conception.
+- **Superfetation**: another conception after 24 hours, **only while the first pregnancy is in its first trimester**. The new fetus ages from its own conception.
 - The partner can be the same Sim or a different one.
 - Default chances: 30% for superfecundation, 5% for superfetation, decreasing after each success.
 - At most 6 babies in total. The household limit (8 in the base game) still applies.
@@ -64,16 +64,17 @@ All numbers are configurable defaults, to be settled after testing.
 
 ### Birth
 
-- By default all babies are born together, on the oldest fetus's due date.
-- A fetus below 75% gestational age at birth is premature.
-- A fetus below 40% is not born and carries over into a follow-up pregnancy.
-- Fully separate births are an option, locked until tested with Pandasama.
+- All babies are **always born together**, on the oldest fetus's due date.
+- A baby below 75% gestational age at birth is premature and gets a special trait. The trait has to change play, not just mood: for example slower early milestones that the child can catch up on. It must not repeat Pandasama's premature baby care.
+- Two switches in the settings: **pregnancy loss** and **premature birth**. Turned off, neither can happen because of this mod. Whether they can also hold back other mods, such as Pandasama's loss module, still has to be checked.
 
 ### Belly size
 
-Each fetus has an age from 0 to 1. `a_max` is the highest age and `rest` is the sum of the others. `size` is the average fetus size from prenatal care, 0.9 to 1.12, normally 1:
+Each fetus counts as its age (0 to 1) times its own size (0.9 to 1.12, normally 1). Only the three largest count:
 
-    belly = min(1.3, a_max + 0.15 * rest) * size
+    belly = min(1.45, largest + 0.15 * (second + third))
+
+So a late second fetus adds less than a twin: 0.8 alone, 0.84 with one at 0.3, 0.92 with a twin at 0.8.
 
 | At full term | Belly |
 |---|---|
@@ -90,11 +91,12 @@ The base game and medio's Gradual Pregnancy Bump both reset the belly when the p
 
 ### Belly shape
 
-The base game uses its ordinary fat belly for pregnancy. An optional package (`tools/morph/build_belly.py`) replaces it with a rounder, wider shape built on the game's own unused pregnancy slider, so Sims who are not pregnant look the same as before. Checked in game on one adult human female in a top and skirt, at 0.5, 1.0 and 1.3.
+The base game uses its ordinary fat belly for pregnancy. An optional package (`tools/morph/build_body.py`) replaces it with a rounder, wider shape built on the game's own unused pregnancy slider, so Sims who are not pregnant look the same as before. Checked in game on one adult human female in a top and skirt, at 0.5, 1.0 and 1.3.
 
 - At 0.5, the value inferred for the first trimester, there is almost no belly yet.
 - At 1.3 the first version had a ridge at the flank. It has been smoothed, and the ridge is gone in game at 1.3 and 1.45.
-- Not checked in game: teens, elders, males, occult forms, other outfits.
+- Belly 1.0 also checked in game on an elder, a man, and the occult forms of a werewolf, vampire and alien, in several outfits. Teens show no belly; they cannot get pregnant in the base game.
+- Not checked in game: mermaid tails, and sizes above 1.0 on anyone but the first Sim.
 
 ### Prenatal care
 
@@ -102,25 +104,32 @@ What the mother does changes how the babies grow, and the body shows it. Nothing
 
 - Each fetus has a **size** separate from its gestational age. It drifts slowly, so one bad evening barely matters.
 - Helps: good meals, enough sleep, light exercise, massage and rest.
+- Each fetus reacts in its own way. Three things are fixed at conception, and identical twins share them:
+  - **Natural size**, from the parents' build. Boys are slightly larger.
+  - **Resilience**, how much harm costs it. Mostly random, adjusted by the father and occult type.
+  - **Special needs**, from its occult type.
 - Harms: drinking, smoking, going hungry, exhaustion, repeated heavy exercise, extreme temperatures.
 - Size moves the belly slider up or down by a small amount. It also affects birth weight, the due date and the chance of a premature birth.
 - Eating too much shows on the mother's hips, not on the baby.
 - Occult fetuses can react differently, for example a vampire fetus to plasma.
 - When Responsible Pregnancy is installed we read its trackers (alcohol, diet, strenuous activity) instead of tracking the same thing twice. Without it we use base game needs and buffs.
+- WooHoo late in the third trimester has a small chance of starting labor early. It respects the premature birth switch.
 - Pregnancy loss stays with Pandasama.
 
 ### Hips and chest
 
-Not built yet. Belly, hips and chest each have their own slider and their own cause:
+Belly, hips and chest each have their own slider and their own cause:
 
 | Part | Follows | Does not follow |
 |---|---|---|
 | Belly | Age, number and size of the fetuses | The mother's weight |
 | Hips | A small widening with gestational age (about 1 to 1.5 cm at term), plus the mother's diet | Number or size of fetuses |
-| Chest | Gestational age, starting in the first trimester before the belly shows | Diet, number or size of fetuses |
+| Chest | Gestational age, starting in the first trimester before the belly shows. Later also nursing and a few special foods, in small capped amounts that wear off | Ordinary diet, WooHoo, number or size of fetuses |
 
-- Right now the base game's pregnancy table grows the chest together with the belly, so triplets or a large baby would enlarge it too. That entry has to come out of the table first.
-- Both are optional and never saved into the Sim's own shape. After birth the hips fade slowly. The chest does too, but stays while nursing if Pandasama's lactation module is installed.
+- The base game's pregnancy table grows the chest together with the belly. The body package replaces that entry with a slider that does nothing.
+- Both use sliders of their own, on top of the Sim's shape. After birth they fade in about five days, and babies don't inherit them. Later the chest should stay while nursing if Pandasama's lactation module is installed.
+- The game caches bodies by their sliders and forgets the belly, so the belly has to be sent again after every slider change. Otherwise an old belly can reappear.
+- Built so far: growth with gestational age and the fade. Diet, food and nursing come with prenatal care.
 
 ### Occults: inheritance
 
@@ -137,14 +146,20 @@ This is a draft. Numbers and feasibility need checking one by one:
 
 | Fetus | Growth | Gameplay effect |
 |---|---|---|
-| Vampire | Faster | Drains the mother: hunger falls faster, or plasma if she is a vampire |
+| Vampire | Faster | Ordinary food fills a human mother less and less, plasma works. Without it the fetus shrinks and drains her energy. A vampire mother needs more plasma |
 | Werewolf | Fast, faster at full moon | Multiples more likely, due date hard to predict |
 | Mermaid | Depends on surroundings | Speeds up in water, slows down after too long without it |
 | Spellcaster | Normal | The fetus casts random spells on nearby objects or Sims |
 | Alien | Fastest | An abduction during pregnancy can add a baby |
 | Fairy | To be decided | Study the base fairy mechanics first |
 
-At most two differences per occult, and each must pass the no-mood-only rule. Slow-growing fetuses follow the premature and carry-over rules.
+At most two differences per occult, and each must pass the no-mood-only rule. Needs are never forced: ignoring them has a cost. With several occult fetuses, all their needs apply. Whether human Sims can drink plasma packs still has to be checked.
+
+### Pregnancy panel
+
+- Opened by the player, never by itself. Lists each fetus: age, size, condition and needs.
+- Father and occult type stay unknown until a checkup or test reveals them.
+- Starts as one of the game's own dialogs. A custom interface breaks easily with game updates.
 
 ## 4. Technical design
 
@@ -227,7 +242,7 @@ Each phase must pass before the next one starts. Always test in a separate save.
 
 ### Phase 4: Compatibility and settings
 - Add MCCC, WickedWhims, Pandasama and Pregnancy In Motion one at a time.
-- In-game settings menu, in English with a Traditional Chinese translation.
+- In-game settings menu, including the pregnancy loss and premature birth switches, in English with a Traditional Chinese translation.
 - Done when: every combination goes from conception to birth with the right number of babies and the right fathers. Then release **v1.0**.
 
 ### Phase 5: Prenatal care and occult pregnancies (v1.1)
@@ -235,8 +250,8 @@ Each phase must pass before the next one starts. Always test in a separate save.
 - Start with werewolves and vampires only. Add others once these are fun.
 - Done when: a player can guess the baby's occult type from the pregnancy alone, without notifications.
 
-### Phase 6: The three RPO concepts (v1.2)
-- Per-baby paternity test, cryptic pregnancy, walkstyle toggle.
+### Phase 6: Panel and the three RPO concepts (v1.2)
+- Pregnancy panel, per-baby paternity test, cryptic pregnancy, walkstyle toggle.
 
 ### Phase 7: Animations and models (v2.0)
 - An optional package, built separately from the core.
