@@ -124,11 +124,14 @@ Belly, hips and chest each have their own slider and their own cause:
 |---|---|---|
 | Belly | Age, number and size of the fetuses | The mother's weight |
 | Hips | A small widening with gestational age (about 1 to 1.5 cm at term), plus the mother's diet | Number or size of fetuses |
-| Chest | Gestational age, starting in the first trimester before the belly shows. Later also nursing and a few special foods, in small capped amounts that wear off | Ordinary diet, WooHoo, number or size of fetuses |
+| Chest | Gestational age, starting in the first trimester before the belly shows. Later also nursing and dairy, in small capped amounts that wear off | Ordinary diet, WooHoo, number or size of fetuses |
 
 - The base game's pregnancy table grows the chest together with the belly. The body package replaces that entry with a slider that does nothing.
 - Both use sliders of their own, on top of the Sim's shape. After birth they fade in about five days, and babies don't inherit them. Later the chest should stay while nursing if Pandasama's lactation module is installed.
 - The game caches bodies by their sliders and forgets the belly, so the belly has to be sent again after every slider change. Otherwise an old belly can reappear.
+- Dairy only works while an adult is pregnant or nursing.
+- **Adults only.** Teens are left out of everything in this mod, whatever other mods allow.
+- Werewolf beast form: the game keeps the chest flat, and its own beast chest slider moves it by only 0.5 cm. A shape fitted to the adult human chest works in a prototype. It will be optional, part of the occult body shapes.
 - Built so far: growth with gestational age and the fade. Diet, food and nursing come with prenatal care.
 
 ### Occults: inheritance
