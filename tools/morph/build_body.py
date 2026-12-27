@@ -1,4 +1,4 @@
-"""Build the pregnancy body: belly shape, chest slider and hips slider.
+"""Build the pregnancy body: belly shape, and sliders for chest, hips and beast form chest.
 
 The game ships an empty "Body_Pregnant" morph and uses the ordinary fat belly
 instead. This fills in the empty maps and swaps the slider in the table, so
@@ -14,6 +14,7 @@ import struct
 import numpy as np
 
 from formats import DMAP_TYPE, BodyMesh, DeformerMap, find_resource, fnv64
+from wolf_chest import wolf_chest
 from writer import deformer_map, used_bounds, write_package
 
 SIMDATA_TYPE = 0x545AC67A
@@ -187,6 +188,7 @@ def build(game, mesh):
         table[at:at + 8] = struct.pack('<Q', new)
     resources[SIMDATA_TYPE, TABLE_GROUP, TABLE] = bytes(table)
     resources.update(chest_and_hips(game))
+    resources.update(wolf_chest(game, mesh))
     return resources
 
 

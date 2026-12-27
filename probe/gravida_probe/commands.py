@@ -306,6 +306,21 @@ def _add(name, output, _connection):
     return _log(['added {}'.format(len(added))] + _describe(mother), output)
 
 
+def _milk(meals, nurse, output, _connection):
+    """Give the active Sim dairy meals and maybe a feeding, then one hourly update."""
+    from gravida import milk, pregnancy, shape
+    sim_info = _active_sim_info(_connection)
+    before = shape.get_amounts(sim_info)
+    if nurse:
+        milk.nursed(sim_info)
+    for _ in range(meals):
+        pregnancy.ate(sim_info, ['recipe_Drink_Snack_Milk'])
+    shape.update(sim_info, int(pregnancy.now()))
+    return _log(['chest {} -> {}; dairy meals {}, nursing {}'.format(
+        before.get(shape.CHEST, 0), shape.get_amounts(sim_info).get(shape.CHEST, 0),
+        pregnancy.dairy_meals(sim_info), milk.is_nursing(sim_info))], output)
+
+
 def _older(hours, output, _connection):
     """Pretend everything so far was conceived this many hours earlier."""
     from gravida import pregnancy
@@ -462,14 +477,14 @@ def _eat(name, really, output, _connection):
     return _log(lines, output)
 
 
-def _moods(name, output, _connection):
+def _moods(name, reason, output, _connection):
     """Show the active Sim's moods from Gravida, or give her one until the next hour."""
     from gravida import moods
     sim_info = _active_sim_info(_connection)
     if name in moods.PASSING:
         moods.feel(sim_info, name)
     elif name:
-        moods.show(sim_info, {name})
+        moods.show(sim_info, {name: reason.replace('_', ' ') or 'overdue'})
     lines = []
     for each in moods.MOODS + moods.PASSING:
         buff = moods.mood_buff(each)
@@ -611,6 +626,48 @@ def _deliver(output, _connection):
         sims4.resources.Types.INTERACTION).get(DELIVER_BABY)
     context = InteractionContext(sim, InteractionContext.SOURCE_SCRIPT, Priority.High)
     output('Gravida: {}'.format(sim.push_super_affordance(affordance, bassinet, context)))
+    return True
+
+
+def _nurse(name, output, _connection):
+    """List the interactions on the active Sim's youngest child, or do one."""
+    from gravida import milk
+    from interactions.aop import AffordanceObjectPair
+    from interactions.context import InteractionContext
+    from interactions.priority import Priority
+    mother = _active_sim_info(_connection)
+    sim, manager = mother.get_sim_instance(), services.sim_info_manager()
+    child = next(i for i in sorted(manager.values(), key=lambda i: i.age)
+                 if i.household is mother.household and mother.sim_id in
+                 set(i.genealogy.get_parent_sim_ids_gen()))
+    target = child.get_sim_instance() or services.object_manager().get(child.sim_id)
+    context = InteractionContext(sim, InteractionContext.SOURCE_SCRIPT, Priority.High)
+    lines = ['{} {!r} {}, nursing {}'.format(
+        child.first_name, child.age, target, milk.is_nursing(mother))]
+    for affordance in target.super_affordances(context):
+        found = affordance.__name__
+        if found.lower() == name:
+            lines.append('push {}'.format(sim.push_super_affordance(affordance, target, context)))
+        elif not name:
+            lines.append(found)
+    running = [i for i in sim.si_state if type(i).__name__ == 'baby_HeldActions']
+    if name == 'now' and running:
+        mixer = next(i for i in services.get_instance_manager(
+            sims4.resources.Types.INTERACTION).types.values()
+                     if i.__name__ == 'baby_Mixer_BabyFeed_Body_Succeed')
+        pair = AffordanceObjectPair(mixer, target, running[0].affordance, running[0])
+        lines.append('feed {}'.format(pair.test_and_execute(context)))
+    lines.append('running {}'.format([type(i).__name__ for i in sim.si_state]))
+    return _log(lines, output)
+
+
+def _home(output, _connection):
+    """Move the active Sim onto her own lot."""
+    sim = _active_sim_info(_connection).get_sim_instance()
+    spot = services.active_lot().get_default_position()
+    sim.location = sims4.math.Location(
+        sims4.math.Transform(spot, sim.orientation), sim.routing_surface)
+    output('Gravida: moved to {}'.format(spot))
     return True
 
 
@@ -848,14 +905,19 @@ def gravida_care(kinds: str = 'now', hours: int = 0, _connection=None):
     return _run('gravida.care', _care, _connection, kinds, hours)
 
 
+@sims4.commands.Command('gravida.milk', command_type=_LIVE)
+def gravida_milk(meals: int = 0, nurse: bool = False, _connection=None):
+    return _run('gravida.milk', _milk, _connection, meals, nurse)
+
+
 @sims4.commands.Command('gravida.eat', command_type=_LIVE)
 def gravida_eat(name: str = '', really: bool = False, _connection=None):
     return _run('gravida.eat', _eat, _connection, name, really)
 
 
 @sims4.commands.Command('gravida.moods', command_type=_LIVE)
-def gravida_moods(name: str = '', _connection=None):
-    return _run('gravida.moods', _moods, _connection, name)
+def gravida_moods(name: str = '', reason: str = '', _connection=None):
+    return _run('gravida.moods', _moods, _connection, name, reason)
 
 
 @sims4.commands.Command('gravida.pandasama', command_type=_LIVE)
@@ -891,6 +953,16 @@ def gravida_flip(_connection=None):
 @sims4.commands.Command('gravida.deliver', command_type=_LIVE)
 def gravida_deliver(_connection=None):
     return _run('gravida.deliver', _deliver, _connection)
+
+
+@sims4.commands.Command('gravida.home', command_type=_LIVE)
+def gravida_home(_connection=None):
+    return _run('gravida.home', _home, _connection)
+
+
+@sims4.commands.Command('gravida.nurse', command_type=_LIVE)
+def gravida_nurse(name: str = '', _connection=None):
+    return _run('gravida.nurse', _nurse, _connection, name)
 
 
 @sims4.commands.Command('gravida.body', command_type=_LIVE)

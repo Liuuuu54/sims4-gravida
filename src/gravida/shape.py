@@ -1,21 +1,27 @@
-"""Move the chest and hips of pregnant Sims, and back again after birth."""
+"""Move the chest and hips of pregnant Sims, and back again after birth.
+
+This also gives the beast form of female werewolves a chest.
+"""
 import alarms
 import clock
 import services
 import sims4.log
 from protocolbuffers import PersistenceBlobs_pb2
+from sims.occult.occult_enums import OccultType
+from sims.occult.occult_tracker import OccultTracker
 from sims.sim_info_base_wrapper import SimInfoBaseWrapper
 from sims.sim_info_types import Age
 from zone import Zone
 
 from gravida import moods, settings
-from gravida.body import CHEST, HIPS, next_amounts, noticed
-from gravida.hooks import run_after
+from gravida.body import CHEST, HIPS, WOLF_CHEST, next_amounts, noticed, with_wolf_chest
+from gravida.hooks import replace, run_after
 from gravida.marks import outgrow
-from gravida.pregnancy import gestational_age, update_belly, update_care
+from gravida.milk import is_nursing
+from gravida.pregnancy import dairy_meals, gestational_age, update_belly, update_care
 
 logger = sims4.log.Logger('Gravida')
-OURS = (CHEST, HIPS)
+OURS = (CHEST, HIPS, WOLF_CHEST)
 last_result = 'has not run'
 
 
@@ -25,6 +31,7 @@ class _Owner:
 
 _owner = _Owner()
 _alarm = None
+_dairy = {}  # Sim id: dairy meals counted last time
 
 
 def _read(sim_info):
@@ -64,18 +71,48 @@ def _has_sliders(sim_info):
     return sim_info.is_human and sim_info.is_female and sim_info.age >= Age.YOUNGADULT
 
 
+def _for_form(sim_info, amounts):
+    """The sliders for the form she is in, from the chest and hips amounts."""
+    amounts = {k: v for k, v in amounts.items() if v > 0 and k != WOLF_CHEST}
+    if (sim_info.current_occult_types == OccultType.WEREWOLF and _has_sliders(sim_info)
+            and settings.get('wolf_form_chest')):
+        return with_wolf_chest(amounts)
+    return amounts
+
+
+def _switch_form(original, tracker, occult_type):
+    """Each form keeps a body of its own; carry our sliders over to the new one."""
+    sim_info = tracker._sim_info
+    amounts = get_amounts(sim_info)
+    original(tracker, occult_type)
+    try:
+        amounts = _for_form(sim_info, amounts)
+        if amounts != get_amounts(sim_info):
+            set_amounts(sim_info, amounts)
+    except Exception:
+        logger.exception('Could not carry the body over')
+
+
 def update(sim_info, hour):
     """Returns True when the Sim's body changed."""
     current = get_amounts(sim_info)
-    age = gestational_age(sim_info) if _has_sliders(sim_info) else None
-    if age is None and not current:
-        return False
-    amounts = {k: v for k, v in next_amounts(current, age, hour).items() if v > 0}
+    grows = _has_sliders(sim_info)
+    age = gestational_age(sim_info) if grows else None
+    nursing = grows and is_nursing(sim_info)
+    dairy = dairy_meals(sim_info)
+    dairy_before, _dairy[sim_info.sim_id] = _dairy.get(sim_info.sim_id, 0), dairy
+    amounts = _for_form(sim_info, next_amounts(current, age, hour, nursing, dairy))
     if amounts == current:
         return False
     set_amounts(sim_info, amounts)
-    for part in noticed(current, amounts):
-        moods.feel(sim_info, part)
+    felt = {part: part for part in noticed(current, amounts)}
+    if amounts.get(CHEST, 0.0) > current.get(CHEST, 0.0):
+        if dairy > dairy_before:
+            felt['chest'] = 'dairy'
+        elif age is None:
+            felt['chest'] = 'nursing'
+    for part, reason in felt.items():
+        moods.feel(sim_info, part, reason)
     return True
 
 
@@ -110,5 +147,6 @@ def _forget_inherited(sim_info):
         set_amounts(sim_info, {})
 
 
+replace(OccultTracker, '_switch_to_occult_type_internal', _switch_form)
 run_after(Zone, 'on_loading_screen_animation_finished', _start)
 run_after(SimInfoBaseWrapper, 'apply_genetics', _forget_inherited)

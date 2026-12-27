@@ -22,7 +22,7 @@ def live(found, hours, occults=(), **fetus):
 class CareTests(unittest.TestCase):
     def test_every_kind_is_used_and_can_happen(self):
         rated = set(RATES).union(*OCCULTS.values())
-        self.assertEqual(set(BUFFS) | set(FOODS) | PLACES, rated)
+        self.assertEqual(set(BUFFS) | set(FOODS) - {'dairy'} | PLACES, rated)
 
     def test_buffs_are_recognised(self):
         self.assertEqual(conditions(['Buff_Object_Drink_Bartending_2_Foodie', 'x']), {'drinking'})
@@ -38,6 +38,16 @@ class CareTests(unittest.TestCase):
         for name in ('recipe_Food_Bar_VeggieBurger', 'recipe_Food_Gourmet_SaltimboccaTofuChicken',
                      'recipe_Food_Homestyle_GardenSalad-Single'):
             self.assertEqual(kinds_of_food([name]), set(), name)
+
+    def test_dairy_is_recognised(self):
+        for name in ('recipe_Drink_Snack_Milk', 'object_Food_IceCream_Vanilla',
+                     'object_Drink_Coffee_Latte', 'object_Food_MacNCheese'):
+            self.assertEqual(kinds_of_food([name]), {'dairy'}, name)
+        for names in (['object_Food_Yogurt', 'recipe_Food_Snack_Yogurt_LactoseFree'],
+                      ['object_Drink_Coffee_MochaSoyMint'], ['object_Food_IceCream_MangoSorbet'],
+                      ['object_Drink_Platter_Multi'], ['object_Cowplant_Milk'],
+                      ['Pandasama:recipe_Drink_Breast_Milk']):
+            self.assertNotIn('dairy', kinds_of_food(names), names)
 
     def test_one_bad_evening_barely_matters(self):
         self.assertGreater(live({'drinking'}, 5, resilience=1.4), 0.975)
@@ -74,20 +84,20 @@ class CareTests(unittest.TestCase):
 
 class FeelingTests(unittest.TestCase):
     def test_each_baby_speaks_for_itself(self):
-        self.assertEqual(felt({'sunlight'}, [[]]), set())
+        self.assertEqual(felt({'sunlight'}, [[]]), {})
         self.assertEqual(felt({'sunlight'}, [['VAMPIRE'], ['FAIRY']]),
-                         {('vampire', 'harm'), ('fairy', 'care')})
+                         {('vampire', 'harm'): 'sunlight', ('fairy', 'care'): 'sunlight'})
 
     def test_only_the_strongest_of_each(self):
         self.assertEqual(felt({'rest', 'plasma', 'drinking', 'caffeine'}, [[], ['VAMPIRE']]),
-                         {('vampire', 'care'), ('human', 'harm')})
-        self.assertEqual(felt({'heat'}, [['MERMAID']]), {('mermaid', 'harm')})
+                         {('vampire', 'care'): 'plasma', ('human', 'harm'): 'drinking'})
+        self.assertEqual(felt({'heat'}, [['MERMAID']]), {('mermaid', 'harm'): 'heat'})
 
     def test_every_occult_has_both(self):
         for occult, rates in OCCULTS.items():
             for kind, rate in rates.items():
                 side = 'care' if rate > 0 else 'harm'
-                self.assertEqual(felt({kind}, [[occult]]), {(occult.lower(), side)})
+                self.assertEqual(felt({kind}, [[occult]]), {(occult.lower(), side): kind})
 
 
 if __name__ == '__main__':

@@ -29,10 +29,11 @@ from gravida import moods, settings
 from gravida.birth import (early_labor_chance, holds_labor, is_stillborn, loss_chance,
                            nears_early_labor, nears_loss, outcome)
 from gravida.care import change, conditions, felt, kinds_of_food
-from gravida.care_data import MEAL_HOURS
+from gravida.care_data import DAIRY_HOURS, MEAL_HOURS
 from gravida.hooks import replace, run_after
 from gravida.ledger import MAX_BELLY, Ledger
 from gravida.marks import birth_trait
+from gravida.milk import is_nursing
 
 logger = sims4.log.Logger('Gravida')
 LABOR_BEGINS, LABOR = 0.97, 0.975  # of the game's pregnancy
@@ -264,7 +265,7 @@ def _start_ledger(tracker):
     get_ledger(tracker._sim_info)
 
 
-_meals = {}  # Sim id: [(hour, kinds)]. Not saved: a meal only counts for hours.
+_meals = {}  # Sim id: [(hour, kinds, food id)]. Not saved: a meal only counts for hours.
 
 
 def _food_names(food):
@@ -279,26 +280,39 @@ def _food_names(food):
 def _after_eating(interaction):
     sim, food = interaction.sim, interaction.target
     sim_info = getattr(sim, 'sim_info', None)
-    if sim_info is None or not sim_info.is_pregnant or not _is_covered(sim_info):
+    if sim_info is None or not _is_covered(sim_info):
+        return
+    if not sim_info.is_pregnant and not is_nursing(sim_info):
         return
     if food is None or not hasattr(food, 'has_component'):
         return
     if food.has_component(CONSUMABLE_COMPONENT):
-        ate(sim_info, _food_names(food))
+        ate(sim_info, _food_names(food), food.id)
 
 
-def ate(sim_info, names):
+def ate(sim_info, names, food_id=None):
     kinds = kinds_of_food(names)
     if kinds:
-        _meals.setdefault(sim_info.sim_id, []).append((now(), kinds))
+        # Every bite or sip gets here, so the same food replaces itself.
+        recent = [meal for meal in _meals.get(sim_info.sim_id, ())
+                  if 0 <= now() - meal[0] < DAIRY_HOURS
+                  and (food_id is None or meal[2] != food_id)]
+        _meals[sim_info.sim_id] = recent + [(now(), kinds, food_id)]
+
+
+def _meals_since(sim_info, hours):
+    # Another save can be earlier than the meal, so compare both ways.
+    return [kinds for hour, kinds, _ in _meals.get(sim_info.sim_id, ())
+            if 0 <= now() - hour < hours]
 
 
 def _recent_foods(sim_info):
-    # Another save can be earlier than the meal, so compare both ways.
-    recent = [meal for meal in _meals.get(sim_info.sim_id, ())
-              if 0 <= now() - meal[0] < MEAL_HOURS]
-    _meals[sim_info.sim_id] = recent
-    return {kind for _, kinds in recent for kind in kinds}
+    return {kind for kinds in _meals_since(sim_info, MEAL_HOURS) for kind in kinds}
+
+
+def dairy_meals(sim_info):
+    """How many dairy meals she had in the last day."""
+    return sum('dairy' in kinds for kinds in _meals_since(sim_info, DAIRY_HOURS))
 
 
 def _places(sim_info):
@@ -347,7 +361,7 @@ def update_care(sim_info):
         if not risk_early_labor(sim_info, early_labor_chance(ledger, age - before)):
             _hold_labor(sim_info, ledger, age, age - before)
     in_labor = ledger.in_labor or gestational_age(sim_info) >= LABOR_BEGINS
-    moods.show(sim_info, () if in_labor else _moods(ledger, found))
+    moods.show(sim_info, {} if in_labor else _moods(ledger, found))
 
 
 def _care_and_loss(sim_info, ledger, found, step):
@@ -366,15 +380,15 @@ def _care_and_loss(sim_info, ledger, found, step):
 
 
 def _moods(ledger, found):
-    """Her feelings about what she does now, and at most one warning."""
-    names = {'{}_{}'.format(*pair)
-             for pair in felt(found, [occult_names(f) for f in ledger.living])}
+    """Her feelings about what she does now, and at most one warning, with their reasons."""
+    names = {'{}_{}'.format(*pair): kind for pair, kind in
+             felt(found, [occult_names(f) for f in ledger.living]).items()}
     if settings.get('pregnancy_loss') and any(map(nears_loss, ledger.living)):
-        names.add('near_loss')
+        names['near_loss'] = 'near_loss'
     elif settings.get('premature_births') and nears_early_labor(ledger):
-        names.add('near_labor')
+        names['near_labor'] = 'near_labor'
     elif ledger.overdue:
-        names.add('overdue')
+        names['overdue'] = 'overdue'
     return names
 
 

@@ -1,5 +1,5 @@
 """How the mother's life changes the size of her babies. No game imports."""
-from gravida.care_data import BUFFS, FOODS, NOT_MEAT, OCCULTS, RATES
+from gravida.care_data import BUFFS, FOODS, NOT_DAIRY, NOT_MEAT, OCCULTS, RATES
 
 MOST_HELP, MOST_HARM = 0.15, 0.35  # for a whole pregnancy
 LONGEST_STEP = 0.05  # of a pregnancy, for time we did not see
@@ -19,11 +19,15 @@ def kinds_of_food(names):
     found = {kind for kind, parts in FOODS.items() if any(part in text for part in parts)}
     if any(part in text for part in NOT_MEAT):
         found.discard('meat')
+    if any(part in text for part in NOT_DAIRY):
+        found.discard('dairy')
     return found
 
 
 def felt(found, babies):
-    """The mother's one good and one bad feeling now, as (type, 'care' or 'harm').
+    """The mother's one good and one bad feeling now, and why.
+
+    Returns {(type, 'care' or 'harm'): kind}.
 
     babies lists the occult types of each baby, empty for a human one. The
     strongest need speaks, and an occult one before an ordinary one.
@@ -38,8 +42,9 @@ def felt(found, babies):
             rate, who = rates.get(kind, (0, None))
             if rate:
                 side = 'care' if rate > 0 else 'harm'
-                best[side] = max(best.get(side, (0, False, '')), (abs(rate), who != 'human', who))
-    return {(who, side) for side, (_, _, who) in best.items()}
+                best[side] = max(best.get(side, (0, False, '', '')),
+                                 (abs(rate), who != 'human', who, kind))
+    return {(who, side): kind for side, (_, _, who, kind) in best.items()}
 
 
 def change(found, step, occults=()):

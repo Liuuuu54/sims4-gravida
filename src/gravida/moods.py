@@ -3,34 +3,53 @@
 The moods are tuned in Gravida_Tuning.package; without it nothing is shown.
 """
 import services
+from protocolbuffers.Localization_pb2 import LocalizedString
 from sims4.resources import Types
 
-from gravida.ids import fnv64
+from gravida.ids import fnv64, text_key
 
 TYPES = ('human', 'vampire', 'werewolf', 'mermaid', 'witch', 'alien', 'fairy')
 MOODS = tuple('{}_{}'.format(who, side) for who in TYPES for side in ('care', 'harm')) + (
     'near_loss', 'near_labor', 'overdue')
 PASSING = ('grief', 'chest', 'hips')  # these fade by themselves
+_reasons = {}  # (Sim id, mood): what it says it comes from
 
 
 def mood_buff(name):
     return services.get_instance_manager(Types.BUFF).get(fnv64('Gravida_Mood_' + name))
 
 
-def show(sim_info, names=()):
-    """Show exactly these moods. The game does not save them, so none can stay behind."""
+def _reason(name):
+    """The '(From ...)' line."""
+    text = LocalizedString()
+    text.hash = text_key('from_' + name.replace(' ', '_'))
+    return text
+
+
+def show(sim_info, reasons=None):
+    """Show exactly these moods, given as {name: where it comes from}.
+
+    The game does not save them, so none can stay behind.
+    """
+    reasons = reasons or {}
     for name in MOODS:
         buff = mood_buff(name)
-        if buff is None or sim_info.has_buff(buff) == (name in names):
+        if buff is None:
             continue
-        if name in names:
-            sim_info.add_buff(buff)
-        else:
+        reason, key = reasons.get(name), (sim_info.sim_id, name)
+        if not sim_info.has_buff(buff):
+            if reason is not None:
+                sim_info.add_buff(buff, buff_reason=_reason(reason))
+        elif reason is None:
             sim_info.remove_buff_by_type(buff)
+        elif _reasons.get(key) != reason:
+            sim_info.set_buff_reason(buff, _reason(reason), use_replacement=False)
+        _reasons[key] = reason
 
 
-def feel(sim_info, name):
+def feel(sim_info, name, reason=None):
     """Start one of the passing moods."""
     buff = mood_buff(name)
     if buff is not None:
-        sim_info.add_buff_from_op(buff)  # add_buff alone would skip its timer
+        # add_buff alone would skip its timer.
+        sim_info.add_buff_from_op(buff, buff_reason=_reason(reason or name))

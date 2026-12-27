@@ -145,6 +145,7 @@ With the loss switch off, babies below 55% are born premature instead.
 There is no panel, so the mother's moods tell how the babies are doing. Percentages and weeks are never shown.
 
 - Fourteen for care and harm: ordinary and one pair for each of the six occults. They hint at the baby's type without naming it, and show only while something really counts, at most one good and one bad.
+- Each names its real cause, such as (From Sunlight).
 - One warning at a time: near a loss, near early labor, or overdue.
 - Grief for two days after a loss or a stillbirth.
 - Chest and hips: a passing mood of four hours, three times a pregnancy each, when they have visibly grown.
@@ -158,39 +159,46 @@ Belly, hips and chest each have their own slider and their own cause:
 |---|---|---|
 | Belly | Age, number and size of the fetuses | The mother's weight |
 | Hips | A small widening with gestational age (about 1 to 1.5 cm at term), plus the mother's diet | Number or size of fetuses |
-| Chest | Gestational age, starting in the first trimester before the belly shows. Later also nursing and dairy, in small capped amounts that wear off | Ordinary diet, WooHoo, number or size of fetuses |
+| Chest | Gestational age, starting in the first trimester before the belly shows. Nursing and dairy add small capped amounts that wear off | Ordinary diet, WooHoo, number or size of fetuses |
 
 - The base game's pregnancy table grows the chest together with the belly. The body package replaces that entry with a slider that does nothing.
-- Both use sliders of their own, on top of the Sim's shape. After birth they fade in about five days, and babies don't inherit them. Later the chest should stay while nursing if Pandasama's lactation module is installed.
+- Both use sliders of their own, on top of the Sim's shape. After birth they fade in about five days, and babies don't inherit them. While she nurses, the chest stays a little fuller than at term; it fades once a day passes without a feeding. This covers the base game's feedings and Pandasama's.
 - The game caches bodies by their sliders and forgets the belly, so the belly has to be sent again after every slider change. Otherwise an old belly can reappear.
-- Dairy only works while an adult is pregnant or nursing.
+- Dairy only works while an adult is pregnant or nursing: each dairy meal of the last day adds one step, up to three. Lactose-free food does not count.
 - **Adults only.** Teens are left out of everything in this mod, whatever other mods allow.
-- Werewolf beast form: the game keeps the chest flat, and its own beast chest slider moves it by only 0.5 cm. A shape fitted to the adult human chest works in a prototype. It will be optional, part of the occult body shapes.
-- Built so far: growth with gestational age and the fade. Food and nursing come later.
+- Werewolf beast form: the game keeps the chest flat, and its own beast chest slider moves it by only 0.5 cm. The body package adds a shape fitted to the adult human chest. Adult women always have some of it (0.4) and it follows the human chest up to 0.75, where it starts to look sharp. Turn it off with `wolf_form_chest` in the settings. Checked in game: the sliders follow pregnancy, dairy and nursing, and stay right through switching forms.
+- Each occult form keeps a body of its own, and the game drops slider changes when a Sim switches. The mod carries its sliders over to the new form.
+- Built so far: growth with gestational age, dairy, nursing and the fade. Checked in game: one real glass of milk counts once, and nursing a newborn keeps the chest at 0.55. The hips do not follow diet yet.
 
 ### Occults: inheritance
 
 - Covers aliens, vampires, mermaids, spellcasters, werewolves and fairies.
 - Each fetus is rolled from its own two parents, independently. Base game odds by default, adjustable.
-- Each fetus records its own origin, so an alien abduction can add a baby to an existing pregnancy.
+- Each fetus records its own origin.
 - No baby has two full occult types.
 
 ### Occults: pregnancy differences
 
 Rule: **the differences follow the fetus, not the mother.** A human carrying a werewolf fetus gets the werewolf traits. With one vampire and one human fetus, both sets of effects apply at once.
 
-This is a draft. Numbers and feasibility need checking one by one:
+Every occult fills the same four slots, so none feels thinner than the others. This is a design; numbers and feasibility need checking one by one:
 
-| Fetus | Growth | Gameplay effect |
-|---|---|---|
-| Vampire | Faster | Ordinary food fills a human mother less and less, plasma works. Without it the fetus shrinks and drains her energy. A vampire mother needs more plasma |
-| Werewolf | Fast, faster at full moon | Multiples more likely, due date hard to predict |
-| Mermaid | Depends on surroundings | Speeds up in water, slows down after too long without it |
-| Spellcaster | Normal | The fetus casts random spells on nearby objects or Sims |
-| Alien | Fastest | An abduction during pregnancy can add a baby |
-| Fairy | To be decided | Study the base fairy mechanics first |
+| Fetus | The mother needs | Doing well | Doing badly | Moon |
+|---|---|---|---|---|
+| Vampire | Plasma; ordinary food fills her less and less | Lively at night, energy drains slower | Sunlight hurts her, the fetus drains her energy | New moon: thirstier for plasma (to be checked) |
+| Werewolf | Meat, and ways to vent fury | Wolf instincts: confident, better at physical activity | Fury builds up into sudden outbursts | Full moon: hungrier and angrier |
+| Mermaid | Water; hygiene drops faster | The fetus sings and lifts the mood of people nearby | The song turns into screaming and spoils their mood | Full moon: copes longer without water |
+| Spellcaster | To release magic, which builds up otherwise | Small helpful spells: repairs or cleans things nearby | Stray magic: breaks things, throws sparks | Full moon: helpful spells work more often |
+| Alien | Charged gems, Nitelite above all | Alien energy: her energy drains slower | Drains the gems around her, and tires her too | Gems charge faster at full moon, slower at new moon |
+| Fairy | Emotions: feeds on strong moods, hers and those nearby; too many bad ones overload it | Her luck rises | Her luck falls | Quarter moons: luck leans good at first quarter, bad at third quarter |
 
-At most two differences per occult, and each must pass the no-mood-only rule. Needs are never forced: ignoring them has a cost. With several occult fetuses, all their needs apply. Human Sims can drink a plasma drink from the bar; plasma packs still have to be checked.
+- Strength grows over the three trimesters: hints, then clear, then strongest. The four slots should weigh about the same for every occult.
+- Several occult fetuses: every occult's effects show, but effects of the same kind do not stack; only the strongest counts.
+- A mother of the same occult has a lighter need, since her body is used to it. A werewolf mother's own fury rises faster.
+- Each effect must pass the no-mood-only rule. Needs are never forced: ignoring them has a cost.
+- Without the pack behind a slot, something from the base game takes its place. Aliens without Crystal Creations use collected crystals and metals. Fairy luck does nothing when the luck system is off or missing.
+- From the base game: Nitelite's alien energy, werewolf fury, mermaid hydration and songs, emotion-feeding fairies, and the luck value, which is rerolled on a schedule. The base game has fairy moon moods for every phase except the two quarters, so the fetus fills that gap.
+- Human Sims can drink a plasma drink from the bar; plasma packs still have to be checked.
 
 ### Pregnancy panel
 
@@ -287,11 +295,11 @@ Each phase must pass before the next one starts. Always test in a separate save.
 ### Phase 4: Compatibility and settings
 - Add MCCC, WickedWhims, Pandasama and Pregnancy In Motion one at a time.
 - Settings file with the pregnancy loss and premature birth switches. Texts in English with a Traditional Chinese translation. An in-game menu can come later.
-- Done when: every combination goes from conception to birth with the right number of babies and the right fathers. Then release **v1.0**.
+- Done when: every combination goes from conception to birth with the right number of babies and the right fathers. v1.0 also includes chest growth from dairy and nursing, and a chest for the wolf form. Then release **v1.0**.
 
 ### Phase 5: Prenatal care and occult pregnancies (v1.1)
 - Prenatal care first, since occult fetuses build on it. Done when two pregnancies played differently end with visibly different bellies and birth results.
-- Start with werewolves and vampires only. Add others once these are fun.
+- Vampires and werewolves first, then aliens and fairies, then mermaids and spellcasters. Move on once a pair is fun.
 - Done when: a player can guess the baby's occult type from the pregnancy alone, without notifications.
 
 ### Phase 6: Panel and the three RPO concepts (v1.2)
@@ -305,6 +313,12 @@ Each phase must pass before the next one starts. Always test in a separate save.
   2. Fetal movement, belly holding and other actions missing from Pandasama and Pregnancy In Motion
   3. Occult visuals, such as a glowing belly for a spellcaster fetus
 - No remakes of birth or stretching animations.
+
+### A separate mod: alien and mermaid perk trees (after v1.2)
+- In its own repo, not part of Gravida, since it has nothing to do with pregnancy. The two can work together when both are installed, for example extra perk points for a well kept baby.
+- Only these two: they are the only occults without a perk tree in the base game. Aliens could get brain power, gems, mind reading, memory erasing and abductions; mermaids hydration, songs, weather and ocean calls.
+- Alien brain power moves into the needs panel in place of energy. The base game already has the value and a low brain power mood, but hides it. Rest and charged gems restore it.
+- Try first: whether the game can show a new perk tree at all (otherwise use a menu), and whether the needs panel can show brain power.
 
 ## 6. Development
 

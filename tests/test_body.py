@@ -42,6 +42,7 @@ class BodyTests(unittest.TestCase):
     def test_slider_ids_match_the_package(self):
         self.assertEqual(slider_id('yfBelly_Big_Shape'), slider_id('YFBELLY_big_shape'))
         self.assertEqual((CHEST, HIPS), (0x375948E94D9C1B07, 0x0EEA3B1F3C0811BA))
+        self.assertEqual(body.WOLF_CHEST, slider_id('Gravida_WolfChest'))
 
 
     def test_growth_is_noticed_three_times_and_fading_never(self):
@@ -56,6 +57,48 @@ class BodyTests(unittest.TestCase):
             after = next_amounts(amounts, None, hour)
             self.assertEqual(body.noticed(amounts, after), [])
             amounts = after
+
+    def test_dairy_adds_a_little_and_wears_off(self):
+        plain = next_amounts({}, 0.5, 1)
+        self.assertAlmostEqual(next_amounts({}, 0.5, 1, dairy=1)[CHEST], plain[CHEST] + 0.05)
+        most = next_amounts({}, 0.5, 1, dairy=9)
+        self.assertAlmostEqual(most[CHEST], plain[CHEST] + 0.15)
+        self.assertEqual(most[HIPS], plain[HIPS])
+        amounts = most
+        for hour in range(1, 49):
+            amounts = next_amounts(amounts, 0.5, hour)
+        self.assertEqual(amounts, plain)
+
+    def test_dairy_needs_pregnancy_or_nursing(self):
+        self.assertEqual(next_amounts({}, None, 1, dairy=3), {CHEST: 0, HIPS: 0})
+
+    def test_nursing_keeps_the_chest_but_not_the_hips(self):
+        amounts = targets(1)
+        for hour in range(24 * 7):
+            amounts = next_amounts(amounts, None, hour, nursing=True)
+        self.assertEqual(amounts, {CHEST: 0.55, HIPS: 0})
+        for hour in range(24 * 7):
+            amounts = next_amounts(amounts, None, hour)
+        self.assertEqual(amounts, {CHEST: 0, HIPS: 0})
+
+    def test_nursing_without_a_pregnancy_starts_slowly(self):
+        amounts = next_amounts({}, None, 1, nursing=True)
+        self.assertEqual(amounts[CHEST], 0.05)
+
+    def test_beast_form_chest_follows_and_stays_smooth(self):
+        self.assertEqual(body.with_wolf_chest({}), {body.WOLF_CHEST: 0.4})
+        self.assertEqual(body.with_wolf_chest(targets(1))[body.WOLF_CHEST], 0.7)
+        self.assertEqual(body.with_wolf_chest({CHEST: 0.7})[body.WOLF_CHEST], 0.75)
+
+    def test_nursing_names(self):
+        for name in ('baby_Mixer_BabyFeed_Body_Succeed',
+                     'socials_Infant_CradleHold_BabyFeed_Body_Succeed',
+                     'pandasama:interaction_Baby_BreastFeed_SucceedWhileCarried',
+                     'Pandasama:socials_Targeted_Friendly_Toddler_breastfeed_from_adult'):
+            self.assertTrue(body.is_nursing_name(name), name)
+        for name in ('baby_Mixer_BabyFeed_Body_Fail', 'baby_Mixer_BabyFeed_Bottle_Succeed',
+                     'horseSocials_FoalToHorse_Touching_Nurse', 'sim_Feed_Infant_Body_Chooser'):
+            self.assertFalse(body.is_nursing_name(name), name)
 
 
 if __name__ == '__main__':

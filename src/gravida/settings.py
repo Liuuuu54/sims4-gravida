@@ -6,7 +6,8 @@ No game imports.
 import json
 import os
 
-DEFAULTS = {'pregnancy_loss': False, 'premature_births': True, 'overdue_births': True}
+DEFAULTS = {'pregnancy_loss': False, 'premature_births': True, 'overdue_births': True,
+            'wolf_form_chest': True}
 _values = None
 
 

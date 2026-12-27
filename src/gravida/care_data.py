@@ -81,8 +81,15 @@ FOODS = {
              'kabob', 'lamb', 'duck', 'crownroast', 'shaakroast'),
     'seafood': ('fish', 'salmon', 'tuna', 'shrimp', 'lobster', 'crabcake', 'crablinguine',
                 'clam', 'caviar', 'ceviche', 'seafood', 'seaweed', 'kelp', 'pokebowl'),
+    # Not care or harm: dairy only makes the chest grow a little.
+    'dairy': ('milk', 'cheese', 'yogurt', 'icecream', 'gelato', 'custard', 'cafelatte',
+              'coffee_latte', 'cappuccino', 'macchiato', 'espresso_mocha', 'coffee_mocha',
+              'parfait', 'tiramisu', 'cannoli', 'quiche', 'paneer', 'pizza', 'lasagna',
+              'alfredo'),
 }
 NOT_MEAT = ('veg', 'tofu', 'faux', 'meatless', 'substitute', 'mealworm', 'mushroom', 'cakeham')
+NOT_DAIRY = ('lactosefree', 'vegan', 'soy', 'sorbet', 'cowplant', 'breast', 'marinara')
+DAIRY_HOURS = 24
 
 # Where she is also counts: 'sunlight', 'night sky', 'full moon' and 'water'
 # come from the game's world instead of from buffs.

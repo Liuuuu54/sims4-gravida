@@ -8,13 +8,14 @@ ROOT = os.path.join(os.path.dirname(__file__), '..')
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 
 GAME = ('services', 'sims4', 'sims4.log', 'sims4.math', 'sims4.resources', 'terrain',
-        'interactions', 'interactions.base', 'interactions.base.super_interaction',
+        'interactions', 'interactions.base', 'interactions.base.super_interaction', 'interactions.base.interaction',
         'interactions.utils', 'interactions.utils.pregnancy_interactions', 'lunar_cycle',
         'lunar_cycle.lunar_cycle_enums', 'objects', 'objects.components',
         'objects.components.types', 'sims', 'sims.occult', 'sims.occult.occult_enums',
         'sims.occult.occult_tracker', 'sims.pregnancy', 'sims.pregnancy.pregnancy_enums',
         'sims.pregnancy.pregnancy_tracker', 'sims.sim_info_types', 'sims.sim_spawner',
-        'sickness', 'sickness.sickness_service')
+        'protocolbuffers', 'protocolbuffers.Localization_pb2', 'sickness',
+        'sickness.sickness_service')
 OURS = ('gravida.pregnancy', 'gravida.moods', 'gravida.marks', 'gravida.hooks')
 with mock.patch.dict(sys.modules, {name: mock.MagicMock() for name in GAME}):
     from gravida import pregnancy
@@ -146,6 +147,15 @@ class PregnancyTests(unittest.TestCase):
             self.assertEqual([pregnancy._is_born(f) for f in mother.ledger.fetuses], [True, False])
         with mock.patch.object(pregnancy.settings, 'get', return_value=False):
             self.assertTrue(all(map(pregnancy._is_born, mother.ledger.fetuses)))
+
+    def test_sips_of_one_drink_are_one_meal(self):
+        mother = mock.Mock(sim_id=5)
+        with mock.patch.object(pregnancy, 'now', return_value=10):
+            for food_id in (1, 1, 1, 2):
+                pregnancy.ate(mother, ['object_drink_milk'], food_id)
+            self.assertEqual(pregnancy.dairy_meals(mother), 2)
+        with mock.patch.object(pregnancy, 'now', return_value=35):
+            self.assertEqual(pregnancy.dairy_meals(mother), 0)
 
 
 if __name__ == '__main__':

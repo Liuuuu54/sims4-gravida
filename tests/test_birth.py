@@ -10,9 +10,10 @@ sys.path[:0] = [os.path.join(ROOT, 'src'), os.path.join(ROOT, 'tools', 'tuning')
 from gravida import settings
 from gravida.birth import (early_labor_chance, holds_labor, is_stillborn, loss_chance,
                            nears_early_labor, nears_loss, outcome, woohoo_labor_chance)
+from gravida.care_data import OCCULTS, RATES
 from gravida.ids import fnv32, fnv64, text_key
 from gravida.ledger import Fetus, Ledger
-from texts import TEXTS
+from texts import REASONS, TEXTS
 
 
 def baby(change=0.0, age=1.0, natural=1.0):
@@ -144,7 +145,11 @@ class TextTests(unittest.TestCase):
         exec('\n'.join(l for l in source.splitlines() if not l.startswith(('import', 'from'))),
              found)
         names = found['MOODS'] + found['PASSING'] + ('robust', 'frail', 'premature')
-        self.assertEqual(set(TEXTS), {n + end for n in names for end in ('', '_text')})
+        moods = {n for n in TEXTS if not n.startswith('from_')}
+        self.assertEqual(moods, {n + end for n in names for end in ('', '_text')})
+        kinds = set(RATES).union(*OCCULTS.values())
+        self.assertEqual(set(REASONS), kinds | set(found['PASSING']) | {
+            'near_loss', 'near_labor', 'overdue', 'dairy', 'nursing'})
 
     def test_the_official_name_of_fairies(self):
         self.assertNotIn('精靈', ''.join(chinese for _, chinese in TEXTS.values()))
