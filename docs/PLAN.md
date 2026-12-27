@@ -15,7 +15,7 @@ Turn pregnancy from a three-day wait into gameplay that varies:
 ### Design principles
 
 1. **No mood-only features.** Every feature must change an outcome, the visuals or the player's choices.
-2. **Pregnancy forbids nothing.** The only exception is active labor, and that can be turned off.
+2. **Pregnancy forbids nothing, and neither does labor.** Moods and needs may still get in the way. Deaths are blocked only during labor. The base game blocks many of them as soon as the pregnancy shows.
 3. **Quiet by default.** Notifications are limited to an extra conception, birth results and paternity results. Each can be disabled.
 4. **Don't rebuild what others do well.** Birth, hospital and baby care belong to Pandasama.
 5. **Keep the core small.** The core depends on no other mod. Animations and models ship as a separate optional package.
@@ -71,16 +71,18 @@ All numbers are configurable defaults, to be settled after testing.
 
 ### Belly size
 
-Each fetus has an age from 0 to 1. `a_max` is the highest age and `rest` is the sum of the others:
+Each fetus has an age from 0 to 1. `a_max` is the highest age and `rest` is the sum of the others. `size` is the average fetus size from prenatal care, 0.9 to 1.12, normally 1:
 
-    belly = min(1.3, a_max + 0.1 * rest)
+    belly = min(1.3, a_max + 0.15 * rest) * size
 
 | At full term | Belly |
 |---|---|
 | Single | 1.0 (same as the base game) |
-| Twins | 1.1 |
-| Triplets | 1.2 |
-| Four or more | 1.3 (cap) |
+| Twins | 1.15 |
+| Triplets or more | 1.3 |
+| Triplets or more, all very large | 1.45 (highest possible) |
+
+The shape stays round at 1.45, in game as well. Offline, it turns pointed at 1.6.
 
 Tested in phase 1: the client renders values above 1.0, and only the game's script clamps them. 1.0 is already a large belly, so extra babies add little each.
 
@@ -91,8 +93,21 @@ The base game and medio's Gradual Pregnancy Bump both reset the belly when the p
 The base game uses its ordinary fat belly for pregnancy. An optional package (`tools/morph/build_belly.py`) replaces it with a rounder, wider shape built on the game's own unused pregnancy slider, so Sims who are not pregnant look the same as before. Checked in game on one adult human female in a top and skirt, at 0.5, 1.0 and 1.3.
 
 - At 0.5, the value inferred for the first trimester, there is almost no belly yet.
-- At 1.3 the flank shows a slight ridge that needs smoothing.
+- At 1.3 the first version had a ridge at the flank. It has been smoothed, and the ridge is gone in game at 1.3 and 1.45.
 - Not checked in game: teens, elders, males, occult forms, other outfits.
+
+### Prenatal care
+
+What the mother does changes how the babies grow, and the body shows it. Nothing is forbidden and nothing nags; the player sees the result.
+
+- Each fetus has a **size** separate from its gestational age. It drifts slowly, so one bad evening barely matters.
+- Helps: good meals, enough sleep, light exercise, massage and rest.
+- Harms: drinking, smoking, going hungry, exhaustion, repeated heavy exercise, extreme temperatures.
+- Size moves the belly slider up or down by a small amount. It also affects birth weight, the due date and the chance of a premature birth.
+- An overfed mother gains on her hips and thighs, not on the baby. This uses a separate, optional slider that is removed after birth.
+- Occult fetuses can react differently, for example a vampire fetus to plasma.
+- When Responsible Pregnancy is installed we read its trackers (alcohol, diet, strenuous activity) instead of tracking the same thing twice. Without it we use base game needs and buffs.
+- Pregnancy loss stays with Pandasama.
 
 ### Occults: inheritance
 
@@ -146,7 +161,7 @@ At most two differences per occult, and each must pass the no-mood-only rule. Sl
   - `create_sim_info`: swap in the fetus's own father and origin for that call, and always restore them
   - `clear_pregnancy`: clear the ledger
 - **Saving**: the game's format has no room for this, so keep a separate JSON file per save, checked against `_seed`. On a mismatch, fall back to base game behavior. Never damage a save.
-- **Removing restrictions**: scan every interaction after the game loads, remove conditions that only block pregnancy, and write a list of the changes.
+- **Removing restrictions**: after the game loads, turn human pregnancy conditions into ones that always pass. Pet conditions, other mods' own interactions, deaths, conception (until phase 2) and content chosen by pregnancy, such as doctor visits, are left alone.
 
 Phase 1 scanned all 35,983 interactions, expansion packs included, with `sims4me_pregnantsimscandomore` installed. 517 were flagged, including false positives such as gender options and other mods' own interactions. The real leftovers:
 
@@ -156,6 +171,14 @@ Phase 1 scanned all 35,983 interactions, expansion packs included, with `sims4me
 - Cowplant essence, practice fighting, serums, cloning, and pregnancy tests once showing
 
 Not to be touched: logic that uses pregnancy for something other than blocking, such as doctor patients, and pet pregnancies.
+
+### Expansion packs
+
+No pack is required. The core refers to base game tuning only.
+
+- Restrictions are found by scanning whatever is loaded, so owned packs are covered and missing ones are skipped. No list to maintain.
+- Prenatal care needs to know what counts as drinking or heavy exercise. It uses base game needs, buffs and tags where possible. Anything specific to one pack goes into a single small data file, where unknown ids are ignored.
+- The phase 1 scan covered every pack except Journey to Batuu, which was not installed. It reads the conditions on interactions only, not limits built into careers, events or object code.
 
 ### Still unknown
 
@@ -185,7 +208,7 @@ Each phase must pass before the next one starts. Always test in a separate save.
   - With the mod removed, the save still loads and the Sim can give birth
 
 ### Phase 3: Remove restrictions
-- Built from the phase 1 list, with an exclusion list.
+- Built from the phase 1 list, with an exclusion list. Started early: in game, the shared pregnancy tests pass at every stage, labor included, and deaths are blocked only in labor. Individual interactions have not been played through yet.
 - Done when: with the old restriction mod removed, everything on the list works and there are no new lastException files.
 
 ### Phase 4: Compatibility and settings
@@ -193,7 +216,8 @@ Each phase must pass before the next one starts. Always test in a separate save.
 - In-game settings menu, in English with a Traditional Chinese translation.
 - Done when: every combination goes from conception to birth with the right number of babies and the right fathers. Then release **v1.0**.
 
-### Phase 5: Occult pregnancies (v1.1)
+### Phase 5: Prenatal care and occult pregnancies (v1.1)
+- Prenatal care first, since occult fetuses build on it. Done when two pregnancies played differently end with visibly different bellies and birth results.
 - Start with werewolves and vampires only. Add others once these are fun.
 - Done when: a player can guess the baby's occult type from the pregnancy alone, without notifications.
 

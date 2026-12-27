@@ -7,6 +7,7 @@ from collections import Counter
 import services
 import sims4.commands
 import sims4.resources
+from event_testing.resolver import DoubleSimResolver
 from event_testing.state_tests import StateTest
 from event_testing.tests import TestSetInstance
 from protocolbuffers import PersistenceBlobs_pb2
@@ -16,8 +17,15 @@ from sims.sim_info_tests import BuffTest, TraitTest
 from gravida_probe.classify import BLOCKS
 from gravida_probe.walker import Walker
 
+try:
+    # Imported first so a scan sees the game after restrictions are lifted.
+    from gravida import restrictions
+except ImportError:
+    restrictions = None
+
 MAX_BELLY = 3.0
 SCAN_SECONDS = 45
+LABOR_STATE = 75273  # Pregnant_InLabor
 # Development only: when this file sits next to the mod, scan during startup.
 AUTOSCAN_FLAG = 'gravida_autoscan.flag'
 _original_progress = {}
@@ -105,6 +113,54 @@ def _slider(key, amount, output, _connection):
     return True
 
 
+def _check(output, _connection):
+    """Run real interaction tests at every pregnancy stage, then restore the Sim."""
+    sim_info = _active_sim_info(_connection)
+    sim = sim_info.get_sim_instance() if sim_info is not None else None
+    if sim is None:
+        output('Gravida: no active Sim')
+        return False
+    states = services.get_instance_manager(sims4.resources.Types.OBJECT_STATE)
+    stages = list(states.get(LABOR_STATE).state.values)
+    current = sim.get_state(stages[0].state)
+    # The Sim is also its own target, so tests on the target are covered too.
+    resolver = DoubleSimResolver(sim_info, sim_info)
+    manager = services.get_instance_manager(sims4.resources.Types.INTERACTION)
+    shared = {}
+    for cls in manager.types.values():
+        for test in getattr(cls, 'test_globals', None) or ():
+            name = getattr(getattr(test, '_test_set', test), '__name__', '')
+            if name.lower().startswith('testset_') and 'preg' in name.lower():
+                shared.setdefault((name, 'death' in cls.__name__.lower()), test)
+    path = os.path.join(_output_folder(), 'gravida_check.tsv')
+    with open(path, 'w', encoding='utf-8') as handle:
+        try:
+            for stage in stages:
+                sim.set_state(stage.state, stage, force_update=True)
+                for (name, death), test in sorted(shared.items(), key=lambda i: i[0]):
+                    handle.write('{}\t{}\t{}\t{}\n'.format(
+                        sim.get_state(stage.state).__name__, name,
+                        'death' if death else 'normal', bool(resolver(test))))
+        finally:
+            sim.set_state(current.state, current, force_update=True)
+    output('Gravida: wrote gravida_check.tsv next to the mod')
+    return True
+
+
+def _stage(index, output, _connection):
+    """Put the active Sim in pregnancy stage 0 (not pregnant) to 5 (in labor)."""
+    sim_info = _active_sim_info(_connection)
+    sim = sim_info.get_sim_instance() if sim_info is not None else None
+    if sim is None:
+        output('Gravida: no active Sim')
+        return False
+    labor = services.get_instance_manager(sims4.resources.Types.OBJECT_STATE).get(LABOR_STATE)
+    stage = list(labor.state.values)[index]
+    sim.set_state(stage.state, stage, force_update=True)
+    output('Gravida: {}'.format(sim.get_state(stage.state).__name__))
+    return True
+
+
 def _scan(output, _connection):
     walker = Walker(StateTest, TraitTest, BuffTest, TestSetInstance)
     manager = services.get_instance_manager(sims4.resources.Types.INTERACTION)
@@ -163,6 +219,16 @@ def gravida_slider(key: str = '0', amount: float = 1.0, _connection=None):
     return _run('gravida.slider', _slider, _connection, key, amount)
 
 
+@sims4.commands.Command('gravida.check', command_type=_LIVE)
+def gravida_check(_connection=None):
+    return _run('gravida.check', _check, _connection)
+
+
+@sims4.commands.Command('gravida.stage', command_type=_LIVE)
+def gravida_stage(index: int = 0, _connection=None):
+    return _run('gravida.stage', _stage, _connection, index)
+
+
 @sims4.commands.Command('gravida.scan', command_type=_LIVE)
 def gravida_scan(_connection=None):
     return _run('gravida.scan', _scan, _connection)
@@ -175,6 +241,8 @@ def _autoscan(manager):
             handle.write(text + '\n')
             handle.flush()
         write('Gravida: autoscan started')
+        if restrictions is not None:
+            write('Gravida: restrictions: ' + restrictions.last_result)
         _run('autoscan', _scan, None, output=write)
         write('Gravida: autoscan finished')
 
