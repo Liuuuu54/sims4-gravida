@@ -410,6 +410,32 @@ def _age(value, output, _connection):
     return _log(['age {}'.format(value)] + _describe(sim_info), output)
 
 
+def _care(buff_id, hours, output, _connection):
+    """Show what counts as care now, or live some hours with a buff or tracker."""
+    from gravida import pregnancy
+    from sims4.resources import Types
+    sim_info = _active_sim_info(_connection)
+    buff = services.get_instance_manager(Types.BUFF).get(buff_id) if buff_id else None
+    handle = sim_info.add_buff(buff) if buff is not None else None
+    tracked = services.get_instance_manager(Types.STATISTIC).get(buff_id) if buff_id else None
+    if tracked is not None:
+        sim_info.get_tracker(tracked).set_value(tracked, 10, add=True)
+    lines = ['care {} for {}'.format((buff or tracked).__name__ if buff_id else 'now', hours),
+             repr(pregnancy.care_conditions(sim_info))]
+    commodity = sim_info.pregnancy_tracker.PREGNANCY_COMMODITY_MAP.get(sim_info.species)
+    stat = sim_info.get_tracker(commodity).get_statistic(commodity)
+    lines += ['before'] + _describe(sim_info)
+    pregnancy.update_care(sim_info)
+    for _ in range(hours):
+        stat.set_value(stat.get_value() + stat.max_value / 72)
+        pregnancy.update_care(sim_info)
+    pregnancy.update_belly(sim_info)
+    lines += ['after'] + _describe(sim_info)
+    if handle is not None:
+        sim_info.remove_buff(handle)
+    return _log(lines, output)
+
+
 def _babies(output, _connection):
     """List the active Sim's children: parents, occult, traits, relationship."""
     mother = _active_sim_info(_connection)
@@ -712,6 +738,11 @@ def gravida_ww(name: str = 'Male', _connection=None):
 @sims4.commands.Command('gravida.woohoo', command_type=_LIVE)
 def gravida_woohoo(name: str = 'Male', interaction: int = 13097, _connection=None):
     return _run('gravida.woohoo', _woohoo, _connection, name, interaction)
+
+
+@sims4.commands.Command('gravida.care', command_type=_LIVE)
+def gravida_care(buff: int = 0, hours: int = 0, _connection=None):
+    return _run('gravida.age', _care, _connection, buff, hours)
 
 
 @sims4.commands.Command('gravida.babies', command_type=_LIVE)

@@ -115,6 +115,9 @@ What the mother does changes how the babies grow, and the body shows it. Nothing
 - When Responsible Pregnancy is installed we read its trackers (alcohol, diet, strenuous activity) instead of tracking the same thing twice. Without it we use base game needs and buffs.
 - WooHoo late in the third trimester has a small chance of starting labor early. It respects the premature birth switch.
 - Pregnancy loss stays with Pandasama.
+- Built so far: once per Sim hour, what the mother is going through moves each baby's size between 0.90 and 1.12, and the belly with it. The amount follows the progress of the pregnancy, not hours, so longer pregnancies stay balanced. Checked in game with Responsible Pregnancy's alcohol and exercise trackers, hunger and sleep. Without that mod, drinking, meals and exercise have only been checked outside the game.
+- Not built yet: birth weight, due date, premature birth, occult needs and late WooHoo. Overeating needs its own rule only if the game's own weight gain turns out not to be enough.
+- The list of buffs and trackers is in `src/gravida/care_data.py`.
 
 ### Hips and chest
 
@@ -132,7 +135,7 @@ Belly, hips and chest each have their own slider and their own cause:
 - Dairy only works while an adult is pregnant or nursing.
 - **Adults only.** Teens are left out of everything in this mod, whatever other mods allow.
 - Werewolf beast form: the game keeps the chest flat, and its own beast chest slider moves it by only 0.5 cm. A shape fitted to the adult human chest works in a prototype. It will be optional, part of the occult body shapes.
-- Built so far: growth with gestational age and the fade. Diet, food and nursing come with prenatal care.
+- Built so far: growth with gestational age and the fade. Food and nursing come later.
 
 ### Occults: inheritance
 

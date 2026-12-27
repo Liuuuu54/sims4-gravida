@@ -10,7 +10,7 @@ from zone import Zone
 
 from gravida.body import CHEST, HIPS, next_amounts
 from gravida.hooks import run_after
-from gravida.pregnancy import gestational_age, update_belly
+from gravida.pregnancy import gestational_age, update_belly, update_care
 
 logger = sims4.log.Logger('Gravida')
 OURS = (CHEST, HIPS)
@@ -81,6 +81,7 @@ def _update_all(_=None):
     changed, failures = 0, []
     for sim in list(services.sim_info_manager().instanced_sims_gen()):
         try:
+            update_care(sim.sim_info)
             changed += update(sim.sim_info, hour) | update_belly(sim.sim_info)
         except Exception as error:
             failures.append(repr(error))

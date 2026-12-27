@@ -20,6 +20,8 @@ from sims.sim_spawner import SimSpawner
 from sims4.math import MAX_UINT32
 from sims4.resources import Types
 
+from gravida.care import change, conditions
+from gravida.care_data import TRACKERS
 from gravida.hooks import replace, run_after
 from gravida.ledger import MAX_BELLY, Ledger
 
@@ -219,6 +221,32 @@ def _load(original, tracker, data):
 
 def _start_ledger(tracker):
     get_ledger(tracker._sim_info)
+
+
+def care_conditions(sim_info):
+    """What the mother is going through now, as {kind: strength}."""
+    names = [buff.__name__ for buff in sim_info.Buffs.get_active_buff_types()]
+    manager = services.get_instance_manager(Types.STATISTIC)
+    values = {}
+    for key in {tracker[0] for tracker in TRACKERS}:
+        tuning = manager.get(key)
+        if tuning is not None:
+            tracker = sim_info.get_tracker(tuning)
+            stat = tracker.get_statistic(tuning) if tracker is not None else None
+            values[key] = stat.get_value() if stat is not None else 0
+    return conditions(names, values)
+
+
+def update_care(sim_info):
+    """Let the time since the last call change the babies. Call it hourly."""
+    ledger = get_ledger(sim_info)
+    if ledger is None:
+        return
+    age = gestational_age(sim_info)
+    # Not saved: after loading, counting starts again from the current age.
+    before, ledger.cared_until = getattr(ledger, 'cared_until', age), age
+    if age > before:
+        ledger.care(change(care_conditions(sim_info), age - before))
 
 
 def update_belly(sim_info):
