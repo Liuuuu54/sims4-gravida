@@ -43,7 +43,7 @@ RPO has 19 numbered modules. We take three concepts only and implement them ours
 | RPO concept | Our smaller version | Phase |
 |---|---|---|
 | Mod 4, paternity testing | One interaction that tests **each baby separately**; the result can be shared or hidden | 6 |
-| Mod 14, cryptic pregnancy | Small chance of no visible belly and no notice until late pregnancy or labor | 6 |
+| Mod 14, cryptic pregnancy | Very rarely she only finds out in labor; part of finding out | 6 |
 | Mod 14, disable pregnant walkstyle | One toggle | 6 |
 
 Not taken: fertility rates and cycles, birth control, termination, miscarriage, proposals and reaction dialogue, the core library.
@@ -185,14 +185,14 @@ Every occult fills the same four slots, so none feels thinner than the others. T
 
 | Fetus | The mother needs | Doing well | Doing badly | Moon |
 |---|---|---|---|---|
-| Vampire | Plasma; ordinary food fills her less and less | Lively at night, energy drains slower | Sunlight hurts her, the fetus drains her energy | Waning crescent, the last of the moonlight: thirstier for plasma, and the fetus is lively |
+| Vampire | Plasma; ordinary food fills her less and less | Lively at night, energy drains slower | Sunlight hurts her, the fetus drains her energy | New moon, the darkest night: thirstier for plasma, and the fetus is lively |
 | Werewolf | Meat, and ways to vent fury | Wolf instincts: confident, better at physical activity | Fury builds up into sudden outbursts | Full moon: hungrier and angrier |
-| Mermaid | Water; hygiene drops faster | The fetus sings and lifts the mood of people nearby | The song turns into screaming and spoils their mood | Waning gibbous, just after the full moon when tides are highest: copes longer without water |
+| Mermaid | Water; hygiene drops faster | The fetus sings and lifts the mood of people nearby | The song turns into screaming and spoils their mood | Waxing gibbous, tide coming in: copes longer without water. Waning gibbous, tide going out: the song is more charming |
 | Spellcaster | To release magic, which builds up otherwise | Small helpful spells: repairs or cleans things nearby | Stray magic: breaks things, throws sparks | Waxing crescent, when power gathers: helpful spells work more often, and magic builds up faster |
-| Alien | Charged gems, Nitelite above all | Alien energy: her energy drains slower | Drains the gems around her, and tires her too | New moon, no moonlight and the clearest stars: the fetus is at its happiest and drains gems less |
+| Alien | Charged gems, Nitelite above all | Alien energy: her energy drains slower | Drains the gems around her, and tires her too | Waning crescent, faint moonlight before dawn and clear stars: the fetus is at its happiest and drains gems less |
 | Fairy | Emotions: feeds on strong moods, hers and those nearby; too many bad ones overload it | Her luck rises | Her luck falls | Quarter moons: luck leans good at first quarter, bad at third quarter |
 
-- Every type has moon phases of its own, with no overlap. Human babies get the waxing gibbous, rounder every night like a belly, at half the strength. In the base game werewolves, mermaids and spellcasters all react to the full moon, vampires to the new moon, and aliens to nothing, so we do not copy that. Built so far: being outside on such a night counts as care, and the baby moves more.
+- Every type has moon phases of its own, with no overlap. Human babies have none, so not answering to the moon is a hint in itself. Fairies and mermaids get two nights at half the effect each. In the base game mermaids and spellcasters react to the full moon too, and aliens to nothing; changing that belongs to the separate mod. Built so far: being outside on such a night counts as care, and the baby moves more.
 - **Ghosts are an extra layer, not a seventh type.** To the game a ghost is a state after death: babies do not inherit it and are born alive. When either parent is a ghost at conception, that baby carries a ghostly touch on top of whatever type it is, such as ghost and vampire. To be made after the six types:
   - It depends on the parents at conception and is kept with that baby, even if they come back to life.
   - Doing well: a cool belly at night, more movement, and she is harder to scare. Doing badly: sudden cold, and things around her switch or shake by themselves.
@@ -204,8 +204,96 @@ Every occult fills the same four slots, so none feels thinner than the others. T
 - A mother of the same occult has a lighter need, since her body is used to it. A werewolf mother's own fury rises faster.
 - Each effect must pass the no-mood-only rule. Needs are never forced: ignoring them has a cost.
 - Without the pack behind a slot, something from the base game takes its place. Aliens without Crystal Creations use collected crystals and metals. Fairy luck does nothing when the luck system is off or missing.
+- Built so far: vampire and werewolf (`natures.py`, `needs.py`), only tested outside the game. They act once per Sim hour, at 1/3, 2/3 and full strength over the three trimesters.
+  - Vampire: without plasma for 12 hours she gets hungry faster. Doing well, she regains a little energy at night; doing badly or in sunlight, she tires faster. On her moon she is hungrier and regains more energy.
+  - Werewolf: without meat for 12 hours she gets hungry faster. Temper builds up and bursts about once a day late in the pregnancy, for two angry hours and some lost fun. Exercise lets it out and sleep pauses it. Doing well, physical skills grow 25% faster; doing badly or under a full moon, temper builds faster.
+  - A vampire mother gets slightly thirstier instead, and a werewolf mother's own fury rises, without bursts of ours.
+  - We never push a need below -50, so the mod alone cannot starve her. Recent meals and temper start over after loading.
 - From the base game: Nitelite's alien energy, werewolf fury, mermaid hydration and songs, emotion-feeding fairies, and the luck value, which is rerolled on a schedule. The base game has fairy moon moods for every phase except the two quarters, so the fetus fills that gap.
 - Human Sims can drink a plasma drink from the bar; plasma packs still have to be checked.
+
+### Finding out, hiding and the father (v1.2 to v1.4)
+
+The core is who knows what. For each Sim we keep whether they know she is pregnant, who they think the father is, and whether they know there is more than one. All four parts below read this record.
+
+**Finding out (v1.2)**
+- Until she knows, neither the game's pregnancy notice nor any of our baby moods appear. She only gets vague signs, such as nausea or tight clothes.
+- Three things set the moment: belly size, whether she has been pregnant before, and her Create a Sim personality traits. Experience, a large belly, and perceptive or family-minded traits make it earlier; oblivious, slovenly or workaholic ones later. A pregnancy test skips the wait.
+- Very rarely she only finds out in labor. This replaces the planned cryptic pregnancy.
+- How she feels depends on traits and on her situation: her relationship, whether she knows the father, how many children are at home. She can be happy, afraid, sad, angry or torn.
+- Personality traits from every pack go into one table, each marked with perceptiveness and attitude to children. Unlisted ones, including those from other mods, are neutral. The feeling changes what follows, for example a frightened Sim leans toward hiding it, so it is not only a mood.
+- Others may notice first: doctors, perceptive Sims, Sims who have been pregnant, and vampires and werewolves by smell. They begin with a suspicion and can ask her in private, sometimes before she knows herself.
+
+**Hiding it (v1.3)**
+- Only possible once she knows. Three ways, each with a cost:
+
+| Way | Needs | Effect | Cost |
+|---|---|---|---|
+| Abs | High muscle | Belly looks somewhat smaller, always on | Lasts to the second trimester, less with multiples |
+| Knitted belly band | Made with the knitting skill | Clearly smaller, into the early third trimester | Worn too long: discomfort, more practice contractions, slight harm |
+| Concealing ring | Made with the gemology skill | Nothing shows | Needs charging, and gives her away when it runs out |
+
+- While hidden, Sims who do not know cannot tell and have no socials about the pregnancy. This only covers what others say to her and never limits what she can do.
+- Exposure: taking off the band, an empty ring, swimwear or nudity, being seen with morning sickness or contractions, or going into labor. Everyone who can see her then knows, and hiding again does not make them forget.
+- She can tell someone in private and ask them to keep it secret. Whether they do depends on personality and friendship.
+
+**The father (v1.2)**
+- With one possible partner around conception she knows who it is. With more she is unsure, and no name is shown.
+- A hospital test covers each baby separately, and only she learns the result. Babies in one pregnancy can turn out to have different fathers.
+- To each partner she can confess, say she is not sure, or name someone falsely. Belief depends on personality, friendship and whether the timing fits.
+- Lies come apart when the baby's occult type does not fit, when a partner asks for a test, or when someone who knows talks.
+- Royalty & Legacy already has secret children: at birth the other parent can be lied about, with secrets and scandals after. With that pack we connect to it, otherwise our own record is used. It seems to handle a single partner only, so babies with different fathers are handled one by one by us. To be tried first.
+
+**Hospital and pack connections (v1.4)**
+- Checkups during pregnancy are a rabbit hole, without the hospital lot or Get to Work. She learns the number of babies, how well they are doing, whether they differ in age or father, and a hint of their occult type. Never weeks or percentages. Ultrasound scenes stay with Pandasama.
+- Learning of superfetation or several fathers brings its own mood by trait: delighted, proud, ashamed, panicked and so on.
+- After birth we connect to whatever is installed: fame and reputation, milestones, sentiments (long-term memories Sims have of each other, part of the base game), secrets and scandals. Reputation and scandal react only once someone knows the truth.
+- Each connection has its own switch and is skipped without its pack.
+
+**Check first**: whether the game's own discovery notice can be delayed (there is a `commodity_PregnancyDiscovery`); which of the game's socials notice a pregnancy; whether NPCs bypass our record; where to save it so a save still opens without the mod; and whether the belly can shrink in looks only. The band and ring start as inventory items; a visible look waits for v2.0. Where RPO overlaps, our part is off by default.
+
+### Ghost pregnancies and rebirth (v1.5)
+
+**Death and pregnancy**
+- Pregnancy no longer protects from death, up to labor. During labor she still cannot die, so that a birth never stops halfway.
+- When a pregnant Sim dies, the babies stay with her ghost. It does not count as a loss.
+- Ghosts can get pregnant too. Their babies grow but stop at full term. A ghost **cannot give birth** and has to pass them on to a living pregnant Sim.
+
+**The honest way: pleading with the Grim Reaper**
+1. The ghost finds a living pregnant Sim, explains, and gets her consent.
+2. The ghost calls the Grim Reaper at their own tombstone or urn, without anyone having to die, with a cooldown. Pleading uses the game's own plea; friendship and mood set the odds. Success gives one **drink of rebirth**.
+3. The pregnant Sim drinks it, one baby moves to her, and she carries one more. One drink moves one baby.
+- The baby is born with the trait "Reaper's Grace": already on good terms with him, and more likely to succeed when pleading for others.
+
+**The crooked way: slipping past the Grim Reaper**
+
+| Way | Where | The ghost needs | Pack |
+|---|---|---|---|
+| Possessed drink | Any drink from a bar; pregnant Sims nearby are drawn to it | Mischief 10 | Base game |
+| Through the bog | The Baleful Bog, where the game's own rebirth happens, with the pregnant Sim present | Thanatology 5 (max) | Life & Death |
+| Through a séance | A séance table or circle, with the pregnant Sim taking part | Medium 5 (max) | Paranormal |
+
+- At the bog and the séance the ghost can ask first, and she can refuse. With mischief 10 as well, it can be done behind her back. The drink is always behind her back.
+- It stays crooked even with her consent, since the Grim Reaper was never asked.
+
+All three end the same way:
+1. The ghost is reborn as **one of the babies she already carries**. Genetics and parents stay the same, with some of the ghost's personality and skills. The ghost is gone.
+2. If the ghost is pregnant, one of her babies comes along, and the pregnant Sim carries one more.
+- The reborn ghost gets the trait "Underworld Stowaway": learns mischief faster, but the Grim Reaper scowls at them and pleading for them is harder.
+- The baby who came along is innocent and gets the trait "Innocent Passenger" instead: the Grim Reaper does not blame them and feels he owes them, so the first plea for them always succeeds, once.
+- When it was done behind her back, the extra baby comes to light at a checkup or at birth, and her partner may take it for an affair, which leads into the rules about the father. If she agreed, she knows and can explain it.
+
+**Shared rules**
+- Uses the superfetation ledger: one more baby with its own age, all born together. It is a transfer and not a conception, so it works any time before labor. A baby older than the pregnant Sim's own is set back to their age, so it cannot bring on an early birth.
+- The biological parents are the ghost and the original father. The pregnant Sim is a surrogate, and the baby is born into her household. The ledger only stores the father today, so the mother has to be added.
+- Not possible with a full household. Adults only.
+- The crooked way cannot be undone, so the player confirms first, and it is not offered when the ghost is the only one left at home. If that baby is never born, the ghost returns.
+- Temporary ghosts, such as an out of body experience at the bog, cannot do it.
+- NPC ghosts do not start it. In the first version only the player can.
+- Works without Life & Death, since ghosts, the Grim Reaper and pleading are in the base game. With it, ghost mastery and rebirth are connected.
+- With other mods that let ghosts have children, make sure nothing is handled twice.
+
+**Check first**: whether dying clears a pregnancy; whether a ghost can go through the game's own pregnancy; how to stop a ghost's labor at full term; whether the game's own way of summoning the Grim Reaper can be used, and he stays to listen; whether the game's possession works on drinks; whether the bog and séances can take our interactions; and whether a ghost can disappear and return safely.
 
 ### Pregnancy panel
 
@@ -309,7 +397,7 @@ Each phase must pass before the next one starts. Always test in a separate save.
 - Then fetal movement and practice contractions, which the occult differences build on. Both show as moods with a "(From ...)" line, never mention weeks, and forbid nothing:
   - **Fetal movement**: from the second trimester, clearer later on. Strong when the baby does well, rarer when it does badly, livelier with several babies. More common at night, and it follows each occult type's moon phase. No morph: every slider change rebuilds the whole body, too slow for a kick.
   - **Practice contractions**: from the second trimester, mild and rare; stronger and more common in the third. Tiredness and hard activity bring them on, rest and baths ease them, and pushing on makes them more frequent and harms the babies a little. They stop with rest while signs of early labor do not, and the texts must make that clear. A morph makes the belly tighter and rounder for a while, more so later in pregnancy. Try it small first, and keep only the mood if it looks bad.
-  - Built so far: the rules, moods and animations (`sensations.py`, `gestures.py`), checked in game: the animations for all five feelings while standing, rubbing her belly while sitting, contractions that grow and stop with rest, not disturbing her while busy, and a human baby moving under a waxing gibbous moon but not a new one in the same conditions. Not yet checked: the other seated animations, the moons of the other types, and how often it all happens over a whole pregnancy. A pregnancy with one baby feels it move about 5 times and has 1 or 2 practice contractions. Nothing disturbs her sleep, and while she is busy there is only the mood. The morph is still to do.
+  - Built so far: the rules, moods and animations (`sensations.py`, `gestures.py`), checked in game: the animations for all five feelings while standing, rubbing her belly while sitting, contractions that grow and stop with rest, not disturbing her while busy, and the moon making a baby move more (tested with a human baby, before humans lost their moon). Not yet checked: the other seated animations, the moons of the other types, and how often it all happens over a whole pregnancy. A pregnancy with one baby feels it move about 5 times and has 1 or 2 practice contractions. Nothing disturbs her sleep, and while she is busy there is only the mood. The morph is still to do.
   - Animations come from the game. All 18 candidates were played in game, standing. Twelve of them were seen with a full term belly, and the hands stay outside it. Chosen:
     - Movement: rubbing the belly with one hand (base game `a2o_microwave_run_rubTummy_x`, Cool Kitchen Stuff `a_react_iceCeam_rubTummy_x`, spelled like that in the game).
     - Animations by occult type wait until we make our own with animation tools (v2.0). Looking over the belly from Get to Work (`a_alien_pregnancy_inspectStomach_x`) glows green, but it belongs to the game's own alien abduction pregnancies, so we leave it alone.
@@ -323,8 +411,12 @@ Each phase must pass before the next one starts. Always test in a separate save.
 - Vampires and werewolves first, then aliens and fairies, then mermaids and spellcasters. Move on once a pair is fun.
 - Done when: a player can guess the baby's occult type from the pregnancy alone, without notifications.
 
-### Phase 6: Panel and the three RPO concepts (v1.2)
-- Pregnancy panel, per-baby paternity test, cryptic pregnancy, walkstyle toggle.
+### Phase 6: Finding out, hiding, connections and ghosts (v1.2 to v1.5)
+- **v1.2**: the record of who knows what, finding out, an uncertain father, per-baby paternity test, confessing and lying, walkstyle toggle.
+- **v1.3**: hiding, exposure, telling in private and keeping secrets.
+- **v1.4**: hospital checkups, moods for unusual pregnancies, pack connections after birth. The panel only if still needed.
+- **v1.5**: ghost pregnancies, pleading and the drink of rebirth, three ways to slip past him, three birth traits.
+- Done when: mothers with different personalities find out at different times and react differently, Sims who were not told really do not know, and lies sometimes work and sometimes fall apart.
 
 ### Phase 7: Animations and models (v2.0)
 - An optional package, built separately from the core.
@@ -336,10 +428,19 @@ Each phase must pass before the next one starts. Always test in a separate save.
 - Done, ahead of this phase: an optional file with a denser chest mesh for the beast form of female werewolves (`tools/morph/wolf_mesh.py`), 3,204 to 4,042 triangles. Made by a script, without Blender. It only helps bare skin seen up close, since clothes and distant models have meshes of their own. Checked in game.
 - No remakes of birth or stretching animations.
 
-### A separate mod: alien and mermaid perk trees (after v1.2)
+### A separate mod: aliens, mermaids and vampires (after v1.2)
 - In its own repo, not part of Gravida, since it has nothing to do with pregnancy. The two can work together when both are installed, for example extra perk points for a well kept baby.
-- Only these two: they are the only occults without a perk tree in the base game. Aliens could get brain power, gems, mind reading, memory erasing and abductions; mermaids hydration, songs, weather and ocean calls.
-- Alien brain power moves into the needs panel in place of energy. The base game already has the value and a low brain power mood, but hides it. Rest and charged gems restore it.
+- The moon table becomes the same as in Gravida: vampires new moon, spellcasters waxing crescent, fairies the quarters, mermaids both gibbous moons, werewolves full moon, aliens waning crescent. It affects every Sim, so it stays out of Gravida.
+- Aliens are built around the brain power loop of The Sims 3: powers use it and sleep does not restore it. Meditation restores it slowly, eating crystals and metals faster, more for rarer ones. At zero the disguise breaks on the spot and frightens onlookers. Under a waning crescent powers cost less.
+- Alien powers in order: draining or giving energy, brief mind control, repairing objects; then choosing which memory to erase; impersonation last.
+- Impersonation has three layers, and the first two can stand alone: (1) take on a chosen Sim's looks, which keeps using brain power; (2) send the real one to the home world for days, to return with a hazy memory; (3) while disguised, others treat the alien as that Sim. Relationships are never moved: changes are kept apart and settled when the real one returns. Each Sim sees through it separately.
+- A mermaid can choose to become a siren. Powers use hydration and are stronger in water than on land. More and rarer fish on the waxing gibbous, stronger charm on the waning one. Adults only. Three powers without overlap:
+  - **Charmer's Lullaby** (romance): the target not only turns flirty but walks up to the mermaid and accepts her romance more easily.
+  - **Mermaid's Kiss** (friendship): friends can WooHoo and stay friends. The other Sim can refuse; it is not mind control.
+  - **Siren's Call** (danger): lures a Sim into the water and leaves fear and a changed relationship. Deaths have a switch, off by default.
+- Dormant vampires: a child of vampires who did not inherit it carries a dormant trait, like the base game's `trait_OccultWerewolf_DormantWolf`, and awakens by drinking plasma under a new moon.
+- Perk trees are only for aliens and mermaids: they are the only occults without one in the base game. Aliens could get brain power, gems, mind reading, memory erasing and abductions; mermaids hydration, songs, weather and ocean calls.
+- Alien brain power moves into the needs panel in place of energy. The base game already has the value and a low brain power mood, but hides it.
 - Try first: whether the game can show a new perk tree at all (otherwise use a menu), and whether the needs panel can show brain power.
 
 ## 6. Development
