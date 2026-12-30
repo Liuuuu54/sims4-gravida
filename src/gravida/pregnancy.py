@@ -33,7 +33,7 @@ from gravida.hooks import replace, run_after
 from gravida.ledger import MAX_BELLY, Ledger
 from gravida.marks import birth_trait
 from gravida.milk import is_nursing
-from gravida.natures import CRAVING_HOURS, live_hour
+from gravida.natures import CRAVING_HOURS, HELP_COST, live_hour
 from gravida.sensations import (contraction, contraction_harm, contraction_mood, moon_stirs,
                                 movement, movement_chance, strain)
 
@@ -388,14 +388,18 @@ def _natures(sim_info, ledger, found, time_passed):
     """What the types of her babies do to her. Returns the moods that tell her."""
     if 'joy' in found or 'gloom' in found:
         _remember(sim_info, {'emotions'}, 'emotions')
+    if 'water' in found:
+        _remember(sim_info, {'splash'}, 'splash')
     mother = [kind.name for kind in OccultType if sim_info.occult_types & kind]
     effects = live_hour([(f, occult_names(f)) for f in ledger.living], found,
                         _recent_foods(sim_info, CRAVING_HOURS) | found, mother,
                         not services.time_service().is_day_time(), _moon(), ledger.temper,
-                        ledger.gloom)
+                        ledger.gloom, ledger.magic)
     if time_passed:
-        ledger.temper, ledger.gloom = effects.temper, effects.gloom
+        ledger.temper, ledger.gloom, ledger.magic = effects.temper, effects.gloom, effects.magic
         surroundings.drain(sim_info, effects.drain)
+        _use_magic(sim_info, ledger, effects)
+        _be_heard(sim_info, effects.voice)
         for need, amount in effects.needs.items():
             needs.change(sim_info, need, amount)
         if effects.rages:
@@ -403,6 +407,23 @@ def _natures(sim_info, ledger, found, time_passed):
         if effects.overflows:
             moods.feel(sim_info, 'fairy_overflow', 'gloom')
     return effects.moods
+
+
+def _use_magic(sim_info, ledger, effects):
+    if effects.bursts:
+        surroundings.break_something(sim_info)
+        moods.feel(sim_info, 'witch_burst', 'full of magic')
+    elif random.random() < effects.help_chance and surroundings.mend(sim_info):
+        ledger.magic = max(ledger.magic - HELP_COST, 0.0)
+        moods.feel(sim_info, 'witch_help')
+
+
+def _be_heard(sim_info, voice):
+    """The song of a mermaid baby, or its shriek, reaches everyone near."""
+    if voice:
+        for other in surroundings.listeners(sim_info):
+            needs.change(other, 'fun', voice)
+            moods.feel(other, 'mermaid_song' if voice > 0 else 'mermaid_shriek')
 
 
 def _care_and_loss(sim_info, ledger, found, step):

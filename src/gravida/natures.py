@@ -14,16 +14,20 @@ ADAPTED = 0.5  # the needs of a mother of the same type
 MOST_TEMPER = 100
 SHORT_TEMPERED = 60  # when she starts to notice
 MOST_GLOOM, HEAVY_HEARTED = 100, 60  # what a fairy baby can soak up, and when she notices
+MOST_MAGIC, TINGLING = 100, 60  # what a spellcaster baby can hold, and when she notices
+HELP_COST = 20
 EXERCISE = ('light exercise', 'strenuous exercise')
 
 
 class Effects:
     """What one hour does to her. The strongest of each kind counts, never the sum."""
 
-    def __init__(self, temper=0.0, gloom=0.0):
+    def __init__(self, temper=0.0, gloom=0.0, magic=0.0):
         self.needs, self.moods, self.temper, self.rages = {}, {}, temper, False
         self.gloom, self.overflows = gloom, False
         self.drain = 0.0  # of the charge in her crystals
+        self.voice = 0.0  # what a mermaid baby's song does to the people around, or its shriek
+        self.magic, self.bursts, self.help_chance = magic, False, 0.0
         self._changes = {}
 
     def change(self, need, amount):
@@ -110,7 +114,38 @@ def _fairy(effects, baby, power, mother, found, fed, is_night, is_moon):
             'moon' if moon * luck > 0 else 'fairy_gift' if luck > 0 else 'fairy_toll')
 
 
-NATURES = {'VAMPIRE': _vampire, 'WEREWOLF': _werewolf, 'ALIEN': _alien, 'FAIRY': _fairy}
+def _mermaid(effects, baby, power, mother, found, fed, is_night, is_moon):
+    # The tide coming in lets her stay dry, the tide going out carries the song.
+    if 'splash' not in fed and is_moon != 'waxing gibbous':
+        effects.change('hygiene', -5 * power * (ADAPTED if 'MERMAID' in mother else 1))
+        effects.moods['mermaid_need'] = 'no splash'
+    sings = is_moon == 'waning gibbous'
+    if baby.condition <= BADLY:
+        effects.change('energy', -3 * power)
+        effects.moods['mermaid_toll'] = 'mermaid_toll'
+        voice = -6 * power
+    elif 'sleep' not in found and (sings or baby.condition >= WELL):
+        effects.moods['mermaid_gift'] = 'moon' if sings else 'mermaid_gift'
+        voice = 6 * power * (MOON if sings else 1)
+    else:
+        return
+    if 'sleep' not in found and abs(voice) > abs(effects.voice):
+        effects.voice = voice
+
+
+def _witch(effects, baby, power, mother, found, fed, is_night, is_moon):
+    badly = baby.condition <= BADLY
+    rise = 6 * power * (MOON if is_moon else 1) * (1.5 if badly else 1)
+    if 'WITCH' in mother:
+        effects.change('charge', 2.5 * rise)  # her own fades by itself
+    else:
+        effects.rise_magic = max(effects.rise_magic, rise)
+    if not badly and (is_moon or baby.condition >= WELL):
+        effects.help_chance = max(effects.help_chance, 0.6 if is_moon else 0.35)
+
+
+NATURES = {'VAMPIRE': _vampire, 'WEREWOLF': _werewolf, 'ALIEN': _alien, 'FAIRY': _fairy,
+           'MERMAID': _mermaid, 'WITCH': _witch}
 
 
 def _keep_temper(effects, found):
@@ -137,10 +172,27 @@ def _keep_gloom(effects, found):
         effects.moods['fairy_gloom'] = 'gloom'
 
 
-def live_hour(babies, found, fed, mother=(), is_night=False, phase=None, temper=0.0, gloom=0.0):
+def _keep_magic(effects, found):
+    if 'magic' in found:
+        effects.magic = max(effects.magic - 50, 0.0)
+    elif 'creating' in found:
+        effects.magic = max(effects.magic - 25, 0.0)
+    else:
+        effects.magic += effects.rise_magic
+    if effects.magic >= MOST_MAGIC:
+        effects.magic, effects.bursts = 0.0, True
+        effects.change('energy', -10)
+    elif effects.magic >= TINGLING:
+        effects.moods['witch_need'] = 'full of magic'
+    if effects.bursts or effects.rise_magic and effects.magic < HELP_COST:
+        effects.help_chance = 0.0
+
+
+def live_hour(babies, found, fed, mother=(), is_night=False, phase=None, temper=0.0, gloom=0.0,
+              magic=0.0):
     """babies pairs each living one with its types, fed is what she had lately."""
-    effects = Effects(temper, gloom)
-    effects.rise = effects.rise_gloom = 0.0
+    effects = Effects(temper, gloom, magic)
+    effects.rise = effects.rise_gloom = effects.rise_magic = 0.0
     for baby, occults in babies:
         for occult in occults:
             if occult in NATURES:
@@ -154,4 +206,8 @@ def live_hour(babies, found, fed, mother=(), is_night=False, phase=None, temper=
         _keep_gloom(effects, found)
     else:
         effects.gloom = 0.0
+    if effects.rise_magic or effects.help_chance:
+        _keep_magic(effects, found)
+    else:
+        effects.magic = 0.0
     return effects

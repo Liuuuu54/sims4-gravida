@@ -13,10 +13,12 @@ MOODS = tuple('{}_{}'.format(who, side) for who in TYPES for side in ('care', 'h
     'near_loss', 'near_labor', 'overdue', 'tight', 'tight_strong',
     'vampire_need', 'vampire_gift', 'vampire_toll', 'werewolf_need', 'werewolf_gift',
     'alien_need', 'alien_gift', 'alien_toll',
-    'fairy_need', 'fairy_gloom', 'fairy_gift', 'fairy_toll')
+    'fairy_need', 'fairy_gloom', 'fairy_gift', 'fairy_toll',
+    'mermaid_need', 'mermaid_gift', 'mermaid_toll', 'witch_need')
 # These fade by themselves.
 PASSING = ('grief', 'chest', 'hips', 'kicks', 'kicks_strong', 'kicks_weak', 'kicks_many',
-           'werewolf_rage', 'fairy_overflow')
+           'werewolf_rage', 'fairy_overflow', 'witch_help', 'witch_burst',
+           'mermaid_song', 'mermaid_shriek')  # the last two are for the people around her
 _reasons = {}  # (Sim id, mood): what it says it comes from
 
 
@@ -52,8 +54,15 @@ def show(sim_info, reasons=None):
         _reasons[key] = reason
 
 
+# Hearing one ends the other.
+OPPOSITES = {'mermaid_song': 'mermaid_shriek', 'mermaid_shriek': 'mermaid_song'}
+
+
 def feel(sim_info, name, reason=None):
     """Start one of the passing moods."""
+    opposite = mood_buff(OPPOSITES[name]) if name in OPPOSITES else None
+    if opposite is not None and sim_info.has_buff(opposite):
+        sim_info.remove_buff_by_type(opposite)
     buff = mood_buff(name)
     if buff is not None:
         # add_buff alone would skip its timer.

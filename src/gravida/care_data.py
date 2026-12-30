@@ -93,7 +93,8 @@ DAIRY_HOURS = 24
 
 # Where she is also counts: 'sunlight', 'night sky', 'water' and the phase of the
 # moon come from the game's world instead of from buffs. So do 'crystals' she
-# carries, and 'joy' and 'gloom', the strong feelings around her.
+# carries, 'joy' and 'gloom', the strong feelings around her, and 'creating', when
+# she is inspired or focused.
 
 # Each occult type has moon phases of its own. Human babies have none, so a baby
 # that never answers to the moon is a hint in itself.
@@ -123,7 +124,7 @@ OCCULTS = {
         'heat': -0.25, 'dehydrated': -0.20,
     },
     'WITCH': {
-        'magic': 0.12,
+        'magic': 0.12, 'creating': 0.05,
         'wild magic': -0.25, 'exhausted': -0.20,
     },
     'ALIEN': {

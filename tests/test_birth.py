@@ -153,7 +153,9 @@ class TextTests(unittest.TestCase):
             'tight', 'movement', 'quiet night', 'moon',
              'no plasma', 'no meat', 'temper', 'vampire_gift', 'vampire_toll',
              'werewolf_gift', 'no crystals', 'alien_gift', 'alien_toll',
-                             'no emotions', 'fairy_gift', 'fairy_toll'})
+                             'no emotions', 'fairy_gift', 'fairy_toll', 'no splash',
+                             'mermaid_gift', 'mermaid_toll', 'mermaid_song', 'mermaid_shriek',
+                             'full of magic', 'witch_help'})
 
     def test_the_official_name_of_fairies(self):
         self.assertNotIn('精靈', ''.join(chinese for _, chinese in TEXTS.values()))

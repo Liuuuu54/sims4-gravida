@@ -44,7 +44,7 @@ MODEL_ICON = 0x34B3E09D395F723E
 
 ANGRY, CONFIDENT, ENERGIZED, HAPPY = 14632, 14634, 14636, 14640
 SAD, TENSE, UNCOMFORTABLE = 14643, 14645, 14646
-BORED, FOCUSED, PLAYFUL = 14633, 14639, 14642
+BORED, FOCUSED, PLAYFUL, INSPIRED = 14633, 14639, 14642, 14641
 TIRED, FURIOUS, FITNESS = 0xB03CC232F9384E5B, 0xCDA91AB2FFF94C94, 0xF8924C01ED5D4CE4
 PREGNANT, WORRIED, LABOR = 0x3DA968BB826B9623, 0x8CFA2E8A2A2D5695, 0xEC5FD7C8226B6CC4
 MOURNING = 0x7F958BD987BDF6C0
@@ -93,6 +93,14 @@ MOODS.update({
     'fairy_gift': (PLAYFUL, 2, TYPES['fairy'][0], None),
     'fairy_toll': (TENSE, 2, TYPES['fairy'][1], None),
     'fairy_overflow': (SAD, 4, WORRIED, RAGE_MINUTES),
+    'mermaid_need': (UNCOMFORTABLE, 1, TYPES['mermaid'][1], None),
+    'mermaid_gift': (HAPPY, 2, TYPES['mermaid'][0], None),
+    'mermaid_toll': (TENSE, 2, TYPES['mermaid'][1], None),
+    'mermaid_song': (HAPPY, 2, TYPES['mermaid'][0], KICK_MINUTES),
+    'mermaid_shriek': (TENSE, 2, TYPES['mermaid'][1], KICK_MINUTES),
+    'witch_need': (TENSE, 1, TYPES['witch'][1], None),
+    'witch_help': (INSPIRED, 2, TYPES['witch'][0], RAGE_MINUTES),
+    'witch_burst': (UNCOMFORTABLE, 3, TYPES['witch'][1], RAGE_MINUTES),
 })
 SKILLS = {'werewolf_gift': ('Skill_Physical', 1.25)}  # how fast these grow meanwhile
 # The mood whose interface data we copy, and where its values are.

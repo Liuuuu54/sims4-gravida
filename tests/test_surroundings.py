@@ -8,13 +8,14 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 services = mock.MagicMock()
 with mock.patch.dict(sys.modules, {'services': services, 'sims4': mock.MagicMock(),
-                                   'sims4.resources': mock.MagicMock()}):
+                                   'sims4.resources': mock.MagicMock(), 'sims': mock.MagicMock(),
+                                   'sims.sim_info_types': mock.MagicMock()}):
     from gravida import surroundings
 surroundings.services = services  # another test may have loaded it first
 
 
 class Stat:
-    min_value = 0
+    min_value, max_value = 0, 100
 
     def __init__(self, value):
         self.value = value
@@ -24,6 +25,9 @@ class Stat:
 
     def add_value(self, amount):
         self.value += amount
+
+    def set_value(self, value):
+        self.value = value
 
 
 def stone(name, charge=None):
@@ -92,6 +96,68 @@ class FeelingTests(unittest.TestCase):
         self.assertEqual(self.feel(person('Tense', 1, buffs=['Gravida_Mood_fairy_toll'])), set())
         self.assertEqual(self.feel(person('Tense', 1, buffs=['Gravida_Mood_tight', 'buff_Work'])),
                          {'gloom'})
+
+
+class Thing:
+    is_sim = False
+
+    def __init__(self, x=1, broken=None, dirt=None, in_use=False, locked=0):
+        self.position = person('Fine', 0, x).get_sim_instance().position
+        self.in_use, self.statistic_component = in_use, True
+        self.stats = {surroundings.UNBREAKABLE: Stat(locked)}
+        if broken is not None:
+            self.stats[surroundings.BROKENNESS] = Stat(0 if broken else 80)
+        if dirt is not None:
+            self.stats[surroundings.DIRTINESS] = Stat(dirt)
+        self.state_component = SimpleNamespace(
+            has_state=lambda _: broken is not None, state_value_active=lambda _: broken)
+
+    def get_stat_instance(self, guid):
+        return self.stats.get(guid)
+
+    def is_on_active_lot(self):
+        return True
+
+    def is_hidden(self):
+        return False
+
+    def value(self, guid):
+        return self.stats[guid].value
+
+
+class ThingTests(unittest.TestCase):
+    def at_home(self, *things, home=1):
+        services.get_instance_manager.return_value.get.side_effect = lambda guid: guid
+        self.addCleanup(setattr, services.get_instance_manager.return_value.get, 'side_effect', None)
+        services.current_zone.return_value.id = 1
+        services.object_manager.return_value.get_all.return_value = things
+        mother = person('Fine', 0)
+        mother.household = SimpleNamespace(home_zone_id=home)
+        return mother
+
+    def test_repairs_come_before_cleaning(self):
+        broken, dirty, far = Thing(broken=True), Thing(broken=False, dirt=-50), Thing(50, True)
+        mother = self.at_home(broken, dirty, far)
+        self.assertTrue(surroundings.mend(mother))
+        self.assertEqual(broken.value(surroundings.BROKENNESS), 100)
+        self.assertEqual(dirty.value(surroundings.DIRTINESS), -50)
+        broken.state_component.state_value_active = lambda _: False
+        self.assertTrue(surroundings.mend(mother))
+        self.assertEqual(dirty.value(surroundings.DIRTINESS), 100)
+        self.assertFalse(surroundings.mend(mother))
+        self.assertEqual(far.value(surroundings.BROKENNESS), 0)
+
+    def test_only_free_breakable_things_break(self):
+        used, locked = Thing(broken=False, in_use=True), Thing(broken=False, locked=1)
+        plain, whole = Thing(dirt=50), Thing(broken=False)
+        self.assertFalse(surroundings.break_something(self.at_home(used, locked, plain)))
+        self.assertTrue(surroundings.break_something(self.at_home(used, locked, plain, whole)))
+        self.assertEqual(whole.value(surroundings.BROKENNESS), 0)
+        self.assertEqual(used.value(surroundings.BROKENNESS), 80)
+
+    def test_nothing_happens_away_from_home(self):
+        whole = Thing(broken=False)
+        self.assertFalse(surroundings.break_something(self.at_home(whole, home=2)))
 
 
 if __name__ == '__main__':

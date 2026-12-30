@@ -140,6 +140,7 @@ def _cast(output, _connection):
             ('Alien', Gender.FEMALE, Age.YOUNGADULT, OccultType.ALIEN),
             ('Mermaid', Gender.FEMALE, Age.YOUNGADULT, OccultType.MERMAID),
             ('Fairy', Gender.FEMALE, Age.YOUNGADULT, OccultType.FAIRY),
+            ('Witch', Gender.FEMALE, Age.YOUNGADULT, OccultType.WITCH),
             ('Male', Gender.MALE, Age.YOUNGADULT, None)):
         if name in existing:
             continue
@@ -333,7 +334,7 @@ def _nature(occult, condition, temper, output, _connection):
     from gravida import pregnancy
     from sims.occult.occult_enums import OccultType
     ledger = pregnancy.get_ledger(_active_sim_info(_connection))
-    ledger.temper = temper
+    ledger.temper = ledger.gloom = ledger.magic = temper
     for fetus in ledger.living:
         fetus.occult = 0 if occult.upper() == 'HUMAN' else int(OccultType[occult.upper()])
         fetus.condition = condition
@@ -357,7 +358,8 @@ def _need_values(sim_info):
 def _hour(kinds, tight, luck, output, _connection):
     """Live one hour under some kinds, from a strength of contractions, with this luck.
 
-    Give 'night' or 'day' among the kinds to pretend it is."""
+    Give 'night' or 'day' among the kinds to pretend it is, and 'without' to forget what
+    she ate, touched and felt lately."""
     from unittest import mock
     from gravida import moods, pregnancy
     sim_info = _active_sim_info(_connection)
@@ -368,6 +370,8 @@ def _hour(kinds, tight, luck, output, _connection):
     stat = sim_info.get_tracker(commodity).get_statistic(commodity)
     stat.set_value(stat.get_value() + stat.max_value / 72)
     kinds = set(kinds.replace('_', ' ').split(','))
+    if 'without' in kinds:
+        pregnancy._meals.pop(sim_info.sim_id, None)
     before = _need_values(sim_info)
     clock = services.time_service()
     is_day = 'night' not in kinds and ('day' in kinds or clock.is_day_time())
@@ -382,8 +386,8 @@ def _hour(kinds, tight, luck, output, _connection):
     return _log(['moon {!r}, real {}'.format(pregnancy._moon(), sorted(
         pregnancy.care_conditions(sim_info))), 'tight {}'.format(ledger.tight),
         'before {}'.format(before), 'after {}'.format(_need_values(sim_info)),
-        'temper {:.1f} gloom {:.1f} stones {}'.format(
-            ledger.temper, ledger.gloom, _charges(sim_info)),
+        'temper {:.1f} gloom {:.1f} magic {:.1f} stones {}'.format(
+            ledger.temper, ledger.gloom, ledger.magic, _charges(sim_info)),
         'moods {} missing {}'.format(active, missing)], output)
 
 
@@ -416,6 +420,36 @@ def _charges(sim_info):
     return [(type(obj).__name__, stat and round(stat.get_value(), 1),
              bool(surroundings._is_nitelite(obj)))
             for obj, stat in surroundings.crystals(sim_info)]
+
+
+def _things(definitions, output, _connection):
+    """Put objects beside her, by definition id, and show what near her can break or get dirty."""
+    from gravida import surroundings
+    from objects.system import create_object
+    sim_info = _active_sim_info(_connection)
+    sim = sim_info.get_sim_instance()
+    for index, name in enumerate(filter(None, definitions.split(','))):
+        obj = create_object(int(name))
+        spot = sim.position + sims4.math.Vector3(2 + index, 0, 1)
+        obj.location = sims4.math.Location(
+            sims4.math.Transform(spot, sim.orientation), sim.routing_surface)
+    lines = ['home {} here {}'.format(
+        sim_info.household.home_zone_id, services.current_zone().id)]
+    for thing in surroundings._things_near(sim_info):
+        stats = [surroundings._stat(thing, guid) for guid in (
+            surroundings.BROKENNESS, surroundings.DIRTINESS)]
+        if any(stats):
+            lines.append('{} broken {} values {} used {}'.format(
+                type(thing).__name__, surroundings._is_broken(thing),
+                [stat and round(stat.get_value(), 1) for stat in stats], thing.in_use))
+    return _log(lines, output)
+
+
+def _magic(kind, output, _connection):
+    """Break or mend something near her, as her baby would."""
+    from gravida import surroundings
+    act = surroundings.mend if kind == 'mend' else surroundings.break_something
+    return _log(['{} {}'.format(kind, act(_active_sim_info(_connection)))], output)
 
 
 def _feelings(output, _connection):
@@ -745,7 +779,7 @@ def _moods(name, reason, output, _connection):
     from gravida import moods
     sim_info = _active_sim_info(_connection)
     if name in moods.PASSING:
-        moods.feel(sim_info, name)
+        moods.feel(sim_info, name, reason.replace('_', ' ') or None)
     elif name:
         moods.show(sim_info, {name: reason.replace('_', ' ') or 'overdue'})
     lines = []
@@ -1165,6 +1199,16 @@ def gravida_play(_connection=None):
 def gravida_stones(names: str = '', charge: float = -1.0, nitelite: bool = False,
                    _connection=None):
     return _run('gravida.stones', _stones, _connection, names, charge, nitelite)
+
+
+@sims4.commands.Command('gravida.things', command_type=_LIVE)
+def gravida_things(definitions: str = '', _connection=None):
+    return _run('gravida.things', _things, _connection, definitions)
+
+
+@sims4.commands.Command('gravida.magic', command_type=_LIVE)
+def gravida_magic(kind: str = 'mend', _connection=None):
+    return _run('gravida.magic', _magic, _connection, kind)
 
 
 @sims4.commands.Command('gravida.feelings', command_type=_LIVE)

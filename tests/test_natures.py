@@ -138,6 +138,51 @@ class NatureTests(unittest.TestCase):
         self.assertEqual(hour('FAIRY', found=['joy'], gloom=15).gloom, 0)
         self.assertEqual(hour(None, gloom=80).gloom, 0)
 
+    def test_a_mermaid_wants_water_and_sings(self):
+        dry = hour('MERMAID')
+        self.assertLess(dry.needs['hygiene'], hour('MERMAID', mother=['MERMAID']).needs['hygiene'])
+        wet = hour('MERMAID', fed=['splash'])
+        self.assertEqual((wet.needs, wet.moods, wet.voice), ({}, {}, 0))
+        self.assertEqual(hour('MERMAID', is_night=True, phase='waxing gibbous').needs, {})
+        song = hour('MERMAID', condition=0.05, fed=['splash'])
+        tide = hour('MERMAID', fed=['splash'], is_night=True, phase='waning gibbous')
+        self.assertTrue(tide.voice > song.voice > 0)
+        self.assertEqual(hour('MERMAID', condition=0.05, found=['sleep']).voice, 0)
+        shriek = hour('MERMAID', condition=-0.05, is_night=True, phase='waning gibbous')
+        self.assertLess(shriek.voice, 0)
+        self.assertLess(shriek.needs['energy'], 0)
+
+    def hours_to_a_burst(self, **more):
+        magic, warned = 0.0, False
+        for hours in range(1, 100):
+            effects = hour('WITCH', magic=magic, **more)
+            magic = effects.magic
+            warned |= 'witch_need' in effects.moods
+            if effects.bursts:
+                self.assertTrue(warned)
+                self.assertEqual((effects.help_chance, magic), (0, 0))
+                return hours
+        return None
+
+    def test_magic_builds_up_until_she_lets_it_out(self):
+        self.assertTrue(12 <= self.hours_to_a_burst() <= 24)
+        self.assertLess(self.hours_to_a_burst(condition=-0.05), self.hours_to_a_burst())
+        for release in ('magic', 'creating'):
+            self.assertIsNone(self.hours_to_a_burst(found=[release]))
+
+    def test_small_favours_cost_magic(self):
+        self.assertGreater(hour('WITCH', condition=0.05, magic=50).help_chance, 0)
+        self.assertEqual(hour('WITCH', condition=0.05).help_chance, 0)  # nothing to do it with
+        self.assertEqual(hour('WITCH', condition=-0.05, magic=50).help_chance, 0)
+        moon = hour('WITCH', magic=50, is_night=True, phase='waxing crescent')
+        self.assertGreater(moon.help_chance, hour('WITCH', condition=0.05, magic=50).help_chance)
+
+    def test_a_spellcaster_mother_holds_it_herself(self):
+        effects = hour('WITCH', mother=['WITCH'], condition=0.05, magic=50)
+        self.assertGreater(effects.needs['charge'], 0)
+        self.assertGreater(effects.help_chance, 0)
+        self.assertFalse(effects.bursts)
+
     def test_every_mood_has_a_name_a_text_and_a_reason(self):
         sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools', 'tuning'))
         from texts import TEXTS
@@ -145,7 +190,7 @@ class NatureTests(unittest.TestCase):
             for condition in (-0.05, 0.05):
                 for temper in (0, 70):
                     effects = hour(kind, condition=condition, is_night=True, temper=temper,
-                                   gloom=temper)
+                                   gloom=temper, magic=temper)
                     for name, reason in effects.moods.items():
                         for key in (name, name + '_text', 'from_' + reason.replace(' ', '_')):
                             self.assertIn(key, TEXTS)

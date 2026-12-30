@@ -1,5 +1,8 @@
 """What the mother carries and who is around her, for babies who care."""
+import random
+
 import services
+from sims.sim_info_types import Age
 from sims4.resources import Types
 
 # From Crystal Creations, where only cut gemstones and jewelry hold a charge.
@@ -7,6 +10,11 @@ CHARGE = 351241  # commodity_Object_CrystalCharge
 NITELITE = 352858  # crystalType_Nitelite: alien energy, it lasts twice as long
 STONES = ('collectible_crystal', 'collectible_metal')  # good enough without that pack
 NEAR = 8  # meters
+BROKENNESS, DIRTINESS = 16633, 16575  # both are at their highest when all is well
+BROKEN, IS_BROKEN = 15079, 15080  # the state, and its value when something is broken
+UNBREAKABLE = 16683  # statistic_Object_Upgrade_GenericLockBrokenness
+DIRTY = 0
+CREATIVE_MOODS = ('inspired', 'imaginative', 'focused')
 STRONG = 1  # how intense a mood must be, 0 is the weakest
 GOOD_MOODS = ('happy', 'confident', 'energized', 'flirty', 'focused', 'inspired', 'imaginative',
               'playful')
@@ -53,25 +61,101 @@ def drain(sim_info, amount):
         stat.add_value(-amount * (0.5 if is_best else 1))
 
 
-def _feeling(sim_info, own_moods=False):
-    """'joy' or 'gloom' when a mood is strong."""
+def _mood_name(sim_info, own_moods=False):
     mood = sim_info.get_mood()
-    if mood is None or sim_info.get_mood_intensity() < STRONG:
+    if mood is None:
         return None
     if own_moods and not any(buff.mood_type is mood and not buff.__name__.startswith('Gravida')
                              for buff in sim_info.Buffs.get_active_buff_types()):
         return None  # only what the pregnancy itself makes her feel
-    name = mood.__name__.lower().replace('mood_', '')
+    return mood.__name__.lower().replace('mood_', '')
+
+
+def _feeling(sim_info, own_moods=False):
+    """'joy' or 'gloom' when a mood is strong."""
+    if sim_info.get_mood_intensity() < STRONG:
+        return None
+    name = _mood_name(sim_info, own_moods)
     return 'joy' if name in GOOD_MOODS else 'gloom' if name in BAD_MOODS else None
 
 
-def feelings(sim_info):
-    """The strong feelings of the mother and of everyone near her."""
-    found = {_feeling(sim_info, own_moods=True)}
+def _distance(sim, thing):
+    return (thing.position - sim.position).magnitude()
+
+
+def people_near(sim_info):
+    """Everyone else within a few steps."""
     sim = sim_info.get_sim_instance()
-    if sim is not None:
-        for other in services.sim_info_manager().instanced_sims_gen():
-            if (other is not sim and other.sim_info.is_human
-                    and (other.position - sim.position).magnitude() <= NEAR):
-                found.add(_feeling(other.sim_info))
+    if sim is None:
+        return []
+    return [other.sim_info for other in services.sim_info_manager().instanced_sims_gen()
+            if other is not sim and other.sim_info.is_human and _distance(sim, other) <= NEAR]
+
+
+def listeners(sim_info):
+    """Who can hear a song: people old enough for ordinary moods."""
+    return [other for other in people_near(sim_info) if other.age >= Age.CHILD]
+
+
+def feelings(sim_info):
+    """The strong feelings of the mother and of everyone near her, and if she is creative."""
+    found = {_feeling(sim_info, own_moods=True)}
+    found.update(_feeling(other) for other in people_near(sim_info))
+    if _mood_name(sim_info, own_moods=True) in CREATIVE_MOODS:
+        found.add('creating')
     return found - {None}
+
+
+def _things_near(sim_info):
+    """Objects of the household within a few steps, when she is at home."""
+    sim, zone = sim_info.get_sim_instance(), services.current_zone()
+    if sim is None or sim_info.household.home_zone_id != zone.id:
+        return
+    for thing in services.object_manager().get_all():
+        if (not thing.is_sim and thing.is_on_active_lot() and not thing.is_hidden()
+                and _distance(sim, thing) <= NEAR):
+            yield thing
+
+
+def _stat(thing, guid):
+    tuning = services.get_instance_manager(Types.STATISTIC).get(guid)
+    return thing.get_stat_instance(tuning) if thing.statistic_component is not None else None
+
+
+def _is_broken(thing):
+    """None when it is not a thing that breaks."""
+    manager, states = services.get_instance_manager(Types.OBJECT_STATE), thing.state_component
+    if states is None or not states.has_state(manager.get(BROKEN)):
+        return None
+    return states.state_value_active(manager.get(IS_BROKEN))
+
+
+def mend(sim_info):
+    """Repair something near her, or else clean something. False when all is well."""
+    broken, dirty = [], []
+    for thing in _things_near(sim_info):
+        wear, dirt = _stat(thing, BROKENNESS), _stat(thing, DIRTINESS)
+        if wear is not None and _is_broken(thing):
+            broken.append(wear)
+        elif dirt is not None and dirt.get_value() < DIRTY:
+            dirty.append(dirt)
+    if not broken and not dirty:
+        return False
+    stat = random.choice(broken or dirty)
+    stat.set_value(stat.max_value)
+    return True
+
+
+def break_something(sim_info):
+    """Break one thing near her that nobody is using. False when there is none."""
+    whole = []
+    for thing in _things_near(sim_info):
+        wear, lock = _stat(thing, BROKENNESS), _stat(thing, UNBREAKABLE)
+        if (wear is not None and _is_broken(thing) is False and not thing.in_use
+                and (lock is None or lock.get_value() <= 0)):
+            whole.append(wear)
+    if not whole:
+        return False
+    stat = random.choice(whole)
+    stat.set_value(stat.min_value)
+    return True
