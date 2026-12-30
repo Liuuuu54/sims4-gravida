@@ -175,6 +175,7 @@ Belly, hips and chest each have their own slider and their own cause:
 - Covers aliens, vampires, mermaids, spellcasters, werewolves and fairies.
 - Each fetus is rolled from its own two parents, independently. Base game odds by default, adjustable.
 - Each fetus records its own origin.
+- Aliens follow the other types and take after one parent, with no part aliens: an alien and a human have either, with even odds (always a part alien in the base game). Part aliens who already exist stay as they are and count as human parents. Abduction pregnancies still always give an alien. An alien and a mermaid also have either, with even odds (one in three is human in the base game).
 - No baby has two full occult types.
 
 ### Occults: pregnancy differences
