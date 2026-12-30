@@ -56,6 +56,25 @@ TEXTS = {
     'fairy_harm': ('Wilting', '寶寶蔫了'),
     'fairy_harm_text': ('Dirt, smog and fumes: the little one droops like a flower without '
                         'water.', '髒亂、霧霾、毒氣，小傢伙像缺水的花一樣垂了下來。'),
+    'vampire_need': ('Something Red, Please', '好想喝點紅紅的'),
+    'vampire_need_text': ('No meal fills you for long. The little one is after something else.',
+                          '怎麼吃都不頂飽，小傢伙想要的好像不是這個。'),
+    'vampire_gift': ('Wide Awake', '越夜越有精神'),
+    'vampire_gift_text': ('The darker it gets, the lighter you feel. Someone in there is sharing.',
+                          '天越黑，身體越輕。肚子裡有誰在分你力氣。'),
+    'vampire_toll': ('Drained', '力氣被吸走了'),
+    'vampire_toll_text': ('Your strength seeps away toward your belly. The little one is not well '
+                          'and helps itself.', '力氣一點一點流向肚子。小傢伙過得不好，只好自己來拿。'),
+    'werewolf_need': ('Restless Blood', '血氣翻騰'),
+    'werewolf_need_text': ('You could eat a whole roast, or run until you drop. A good workout or a '
+                           'meaty meal would settle it.',
+                           '想啃一大塊肉，又想跑到腿軟。好好動一動，或吃頓肉，就會平靜下來。'),
+    'werewolf_gift': ('Sharp Instincts', '敏銳的直覺'),
+    'werewolf_gift_text': ('Your body knows what to do before you do. Physical skills come '
+                           'easier.', '腦袋還沒想，身體就先動了。體能類技能學得更快。'),
+    'werewolf_rage': ('Seeing Red', '一肚子火'),
+    'werewolf_rage_text': ('It just burst out of you, and the little one kicked along.',
+                           '一下子全爆發出來，小傢伙還跟著踢。'),
     'near_loss': ('Something Is Wrong', '不太對勁'),
     'near_loss_text': ('The baby is very weak. If this goes on, you could lose it. Good care can '
                        'still turn it around.',
@@ -147,6 +166,12 @@ REASONS = {
     'quiet night': ('a Quiet Night', '夜深人靜'),
     'moon': ('the Moon Tonight', '今晚的月亮'),
     'nursing': ('Nursing', '哺乳'),
+    'no plasma': ('a Strange Thirst', '莫名的渴'),
+    'no meat': ('Going Without Meat', '太久沒吃肉'),
+    'temper': ('Pent-Up Temper', '憋了一肚子氣'),
+    'vampire_gift': ('the Little One', '肚子裡的小傢伙'),
+    'vampire_toll': ('a Hard Time in There', '寶寶一直沒被照顧好'),
+    'werewolf_gift': ('the Little One', '肚子裡的小傢伙'),
 }
 TEXTS.update(('from_' + kind.replace(' ', '_'), ('(From {})'.format(english), '（來自{}）'.format(chinese)))
              for kind, (english, chinese) in REASONS.items())

@@ -204,10 +204,10 @@ Every occult fills the same four slots, so none feels thinner than the others. T
 - A mother of the same occult has a lighter need, since her body is used to it. A werewolf mother's own fury rises faster.
 - Each effect must pass the no-mood-only rule. Needs are never forced: ignoring them has a cost.
 - Without the pack behind a slot, something from the base game takes its place. Aliens without Crystal Creations use collected crystals and metals. Fairy luck does nothing when the luck system is off or missing.
-- Built so far: vampire and werewolf (`natures.py`, `needs.py`), only tested outside the game. They act once per Sim hour, at 1/3, 2/3 and full strength over the three trimesters.
+- Built so far: vampire and werewolf (`natures.py`, `needs.py`), with numbers, moods and texts checked in the game, but not over a whole pregnancy. They act once per Sim hour, at 1/3, 2/3 and full strength over the three trimesters.
   - Vampire: without plasma for 12 hours she gets hungry faster. Doing well, she regains a little energy at night; doing badly or in sunlight, she tires faster. On her moon she is hungrier and regains more energy.
   - Werewolf: without meat for 12 hours she gets hungry faster. Temper builds up and bursts about once a day late in the pregnancy, for two angry hours and some lost fun. Exercise lets it out and sleep pauses it. Doing well, physical skills grow 25% faster; doing badly or under a full moon, temper builds faster.
-  - A vampire mother gets slightly thirstier instead, and a werewolf mother's own fury rises, without bursts of ours.
+  - A vampire mother gets slightly thirstier instead and her vampire energy takes the place of energy, and a werewolf mother's own fury rises, without bursts of ours.
   - We never push a need below -50, so the mod alone cannot starve her. Recent meals and temper start over after loading.
 - From the base game: Nitelite's alien energy, werewolf fury, mermaid hydration and songs, emotion-feeding fairies, and the luck value, which is rerolled on a schedule. The base game has fairy moon moods for every phase except the two quarters, so the fetus fills that gap.
 - Human Sims can drink a plasma drink from the bar; plasma packs still have to be checked.

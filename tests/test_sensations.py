@@ -65,7 +65,8 @@ class MovementTests(unittest.TestCase):
         self.assertTrue(day < night < moon)
         self.assertTrue(moon_stirs(['FAIRY'], 'third quarter'))
         self.assertFalse(moon_stirs([], 'full moon'))
-        self.assertTrue(moon_stirs([], 'waxing gibbous'))
+        self.assertFalse(moon_stirs([], 'waxing gibbous'))
+        self.assertLess(moon_stirs(['MERMAID'], 'waxing gibbous'), moon_stirs(['WEREWOLF'], 'full moon'))
 
     def test_moods(self):
         self.assertIsNone(movement([]))

@@ -19,7 +19,7 @@ RELIEFS = ('sleep', 'rest', 'water')
 MOST, LATE_MOST = 2, 3  # how strong contractions get
 PUSHING_ON = -0.10  # harm for a whole pregnancy of the strongest ones
 DOING_WELL, DOING_BADLY = 0.04, -0.04
-NIGHT, MOON = 1.5, 2.0
+NIGHT, MOON = 1.5, 1.0  # the moon's share comes on top
 
 
 def _chance(rate, step):
@@ -27,7 +27,9 @@ def _chance(rate, step):
 
 
 def moon_stirs(occults, phase):
-    return any(phase in MOONS.get(occult, ()) for occult in occults or ('HUMAN',))
+    """How much tonight's moon stirs a baby: 1, less for types with more nights, or 0."""
+    return max((1 / len(MOONS[occult]) for occult in occults if phase in MOONS.get(occult, ())),
+               default=0)
 
 
 def movement_chance(fetus, step, occults=(), is_night=False, phase=None):
@@ -38,9 +40,7 @@ def movement_chance(fetus, step, occults=(), is_night=False, phase=None):
     # Untouched babies move at the plain rate; care doubles it, harm silences it.
     rate *= min(max(1 + fetus.condition * 8, 0.2), 2.0)
     if is_night:
-        rate *= NIGHT
-        if moon_stirs(occults, phase):
-            rate *= MOON
+        rate *= NIGHT * (1 + MOON * moon_stirs(occults, phase))
     return _chance(rate, step)
 
 

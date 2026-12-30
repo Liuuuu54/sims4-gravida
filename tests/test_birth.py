@@ -150,7 +150,9 @@ class TextTests(unittest.TestCase):
         kinds = set(RATES).union(*OCCULTS.values())
         self.assertEqual(set(REASONS), kinds | {
             'grief', 'chest', 'hips', 'near_loss', 'near_labor', 'overdue', 'dairy', 'nursing',
-            'tight', 'movement', 'quiet night', 'moon'})
+            'tight', 'movement', 'quiet night', 'moon',
+             'no plasma', 'no meat', 'temper', 'vampire_gift', 'vampire_toll',
+             'werewolf_gift'})
 
     def test_the_official_name_of_fairies(self):
         self.assertNotIn('精靈', ''.join(chinese for _, chinese in TEXTS.values()))

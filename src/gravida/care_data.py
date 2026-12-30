@@ -94,24 +94,21 @@ DAIRY_HOURS = 24
 # Where she is also counts: 'sunlight', 'night sky', 'water' and the phase of the
 # moon come from the game's world instead of from buffs.
 
-# Each type of baby has moon phases of its own. The game itself has most of them
-# react to the full moon, and leaves out aliens.
+# Each occult type has moon phases of its own. Human babies have none, so a baby
+# that never answers to the moon is a hint in itself.
 MOONS = {
-    'ALIEN': ('new moon',),  # no moonlight, so the stars are at their clearest
+    'VAMPIRE': ('new moon',),  # the darkest night
     'WITCH': ('waxing crescent',),  # power begins to gather
     'FAIRY': ('first quarter', 'third quarter'),  # the two the game's fairies lack
-    'HUMAN': ('waxing gibbous',),  # nearly full and rounder every night
+    'MERMAID': ('waxing gibbous', 'waning gibbous'),  # the tide coming in, then going out
     'WEREWOLF': ('full moon',),
-    'MERMAID': ('waning gibbous',),  # the highest tides come just after the full moon
-    'VAMPIRE': ('waning crescent',),  # the last of the light fades
+    'ALIEN': ('waning crescent',),  # a thin moon late at night leaves the stars bright
 }
-MOON_CARE, HUMAN_MOON_CARE = 0.10, 0.05  # while she is outside at night
+MOON_CARE = 0.10  # while she is outside at night, shared between a type's phases
 
 # Each occult baby's own needs. They replace the numbers above for that baby
-# only, so twins can want different things from the same mother. 'HUMAN' is only for
-# babies without an occult type.
+# only, so twins can want different things from the same mother.
 OCCULTS = {
-    'HUMAN': {},
     'VAMPIRE': {
         'plasma': 0.12, 'night sky': 0.05, 'good meal': 0.03,
         'sunlight': -0.15, 'garlic': -0.20, 'heat': -0.20,
@@ -138,5 +135,4 @@ OCCULTS = {
     },
 }
 for _occult, _phases in MOONS.items():
-    OCCULTS[_occult].update(dict.fromkeys(
-        _phases, HUMAN_MOON_CARE if _occult == 'HUMAN' else MOON_CARE))
+    OCCULTS[_occult].update(dict.fromkeys(_phases, MOON_CARE / len(_phases)))

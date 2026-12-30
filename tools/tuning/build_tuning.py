@@ -42,10 +42,12 @@ MODEL_NAME = b'trait_Quick_Learner'
 MODEL_TEXTS = (0xE1A868E7, 0xC84F889A, 0x960149ED)  # name, description, origin
 MODEL_ICON = 0x34B3E09D395F723E
 
-CONFIDENT, HAPPY, SAD, TENSE, UNCOMFORTABLE = 14634, 14640, 14643, 14645, 14646
+ANGRY, CONFIDENT, ENERGIZED, HAPPY = 14632, 14634, 14636, 14640
+SAD, TENSE, UNCOMFORTABLE = 14643, 14645, 14646
+TIRED, FURIOUS, FITNESS = 0xB03CC232F9384E5B, 0xCDA91AB2FFF94C94, 0xF8924C01ED5D4CE4
 PREGNANT, WORRIED, LABOR = 0x3DA968BB826B9623, 0x8CFA2E8A2A2D5695, 0xEC5FD7C8226B6CC4
 MOURNING = 0x7F958BD987BDF6C0
-GRIEF_MINUTES, BODY_MINUTES, KICK_MINUTES = 2 * 24 * 60, 4 * 60, 90
+GRIEF_MINUTES, BODY_MINUTES, KICK_MINUTES, RAGE_MINUTES = 2 * 24 * 60, 4 * 60, 90, 2 * 60
 # name: (mood, how much it weighs, icon of the game, minutes or None for as long as it is true)
 MOODS = {
     'near_loss': (UNCOMFORTABLE, 4, LABOR, None),
@@ -74,6 +76,16 @@ TYPES = {
 for _who, (_good, _bad) in TYPES.items():
     MOODS[_who + '_care'] = (HAPPY, 1, _good, None)
     MOODS[_who + '_harm'] = (UNCOMFORTABLE, 1, _bad, None)
+# What carrying each type does to her: a need, a gift and a price.
+MOODS.update({
+    'vampire_need': (UNCOMFORTABLE, 1, TYPES['vampire'][0], None),
+    'vampire_gift': (ENERGIZED, 2, TYPES['vampire'][0], None),
+    'vampire_toll': (UNCOMFORTABLE, 2, TIRED, None),
+    'werewolf_need': (TENSE, 1, TYPES['werewolf'][1], None),
+    'werewolf_gift': (CONFIDENT, 2, FITNESS, None),
+    'werewolf_rage': (ANGRY, 4, FURIOUS, RAGE_MINUTES),
+})
+SKILLS = {'werewolf_gift': ('Skill_Physical', 1.25)}  # how fast these grow meanwhile
 # The mood whose interface data we copy, and where its values are.
 MOOD_MODEL = 100188
 MOOD_MODEL_NAME = b'buff_Object_Baby_Mourn'
@@ -125,6 +137,11 @@ def mood_xml(name, mood, weight, icon, minutes):
   <V n="_temporary_commodity_info" t="enabled"><U n="enabled">
     <T n="max_duration">{}</T><T n="persists">True</T>
   </U></V>""".format(minutes)
+    if name in SKILLS:
+        timer += """
+  <U n="game_effect_modifier"><L n="_game_effect_modifiers"><V t="autonomy_modifier">
+    <U n="autonomy_modifier"><L n="skill_tag_modifiers"><U><E n="key">{}</E>
+      <T n="value">{}</T></U></L></U></V></L></U>""".format(*SKILLS[name])
     return """<?xml version="1.0" encoding="utf-8"?>
 <I c="Buff" i="buff" m="buffs.buff" n="Gravida_Mood_{name}" s="{id}">{timer}
   <T n="buff_description">{text:#x}</T>

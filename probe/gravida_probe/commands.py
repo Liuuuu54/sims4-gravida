@@ -294,8 +294,70 @@ def _gesture(feeling, output, _connection):
     return _log(lines, output)
 
 
+def _kin(output, _connection):
+    """What the children of every pair at home, and of a new part alien, would take after."""
+    from sims.sim_info_types import Age, Gender
+    from sims.sim_spawner import SimCreator, SimSpawner
+    infos, _ = SimSpawner.create_sim_infos(
+        (SimCreator(gender=Gender.MALE, age=Age.YOUNGADULT, first_name='Partalien',
+                    last_name='Gravida'),), creation_source='gravida test part alien')
+    infos[0].add_trait(services.get_instance_manager(sims4.resources.Types.TRAIT).get(102784))
+    everyone, lines = _household_sims(_connection) + [infos[0]], []
+    for index, one in enumerate(everyone):
+        for other in everyone[index:]:
+            odds = [[(weight, trait.__name__) for weight, trait in entry]
+                    for entry in one.trait_tracker.get_inherited_traits(other)]
+            lines.append('{} x {}: {}'.format(one.first_name, other.first_name, odds))
+    return _log(lines, output)
+
+
+def _pick(name, output, _connection):
+    """Make a Sim at home, given by first name, the active one."""
+    client = services.client_manager().get(_connection)
+    info = next(i for i in client.household if i.first_name.lower() == name.lower())
+    client.set_active_sim_by_id(info.id)
+    return _log(['active ' + client.active_sim.sim_info.first_name], output)
+
+
+def _play(output, _connection):
+    """Run the commands listed in gravida_play.txt, one per line."""
+    with open(os.path.join(_output_folder(), 'gravida_play.txt'), encoding='utf-8') as handle:
+        for line in filter(None, map(str.strip, handle)):
+            _log(['> ' + line], output)
+            sims4.commands.execute(line, _connection)
+    return True
+
+
+def _nature(occult, condition, temper, output, _connection):
+    """Turn every baby into one type that is doing this well, to feel what it does to her."""
+    from gravida import pregnancy
+    from sims.occult.occult_enums import OccultType
+    ledger = pregnancy.get_ledger(_active_sim_info(_connection))
+    ledger.temper = temper
+    for fetus in ledger.living:
+        fetus.occult = 0 if occult.upper() == 'HUMAN' else int(OccultType[occult.upper()])
+        fetus.condition = condition
+    return _log([str((pregnancy.occult_names(f), f.age, f.condition)) for f in ledger.living],
+                output)
+
+
+def _need_values(sim_info):
+    from gravida import needs
+    values = {}
+    for need in needs.NEEDS:
+        tuning = needs._tuning(need)
+        stat = sim_info.get_statistic(tuning, add=False) if tuning is not None else None
+        values[need] = None if stat is None else round(stat.get_value(), 1)
+    fitness = services.get_instance_manager(sims4.resources.Types.STATISTIC).get(16659)
+    stat = sim_info.get_statistic(fitness, add=True)
+    values[fitness.__name__] = getattr(stat, '_statistic_multiplier_increase', 'unknown')
+    return values
+
+
 def _hour(kinds, tight, luck, output, _connection):
-    """Live one hour under some kinds, from a strength of contractions, with this luck."""
+    """Live one hour under some kinds, from a strength of contractions, with this luck.
+
+    Give 'night' or 'day' among the kinds to pretend it is."""
     from unittest import mock
     from gravida import moods, pregnancy
     sim_info = _active_sim_info(_connection)
@@ -306,7 +368,11 @@ def _hour(kinds, tight, luck, output, _connection):
     stat = sim_info.get_tracker(commodity).get_statistic(commodity)
     stat.set_value(stat.get_value() + stat.max_value / 72)
     kinds = set(kinds.replace('_', ' ').split(','))
-    with mock.patch.object(pregnancy, 'care_conditions', lambda _: kinds), \
+    before = _need_values(sim_info)
+    clock = services.time_service()
+    is_day = 'night' not in kinds and ('day' in kinds or clock.is_day_time())
+    with mock.patch.object(type(clock), 'is_day_time', lambda *_, **__: is_day), \
+            mock.patch.object(pregnancy, 'care_conditions', lambda _: kinds), \
             mock.patch.object(pregnancy, 'early_labor_chance', lambda *_: -1), \
             mock.patch.object(pregnancy.random, 'random', lambda: luck):
         pregnancy.update_care(sim_info)
@@ -315,6 +381,8 @@ def _hour(kinds, tight, luck, output, _connection):
     missing = [n for n in moods.MOODS + moods.PASSING if moods.mood_buff(n) is None]
     return _log(['moon {!r}, real {}'.format(pregnancy._moon(), sorted(
         pregnancy.care_conditions(sim_info))), 'tight {}'.format(ledger.tight),
+        'before {}'.format(before), 'after {}'.format(_need_values(sim_info)),
+        'temper {:.1f}'.format(ledger.temper),
         'moods {} missing {}'.format(active, missing)], output)
 
 
@@ -642,6 +710,7 @@ def _moods(name, reason, output, _connection):
                 each, 'is not installed' if buff is None else 'active',
                 '' if stat is None else ', {:.0f} minutes left'.format(stat.get_value())))
     lines.append('mood {}'.format(sim_info.get_mood().__name__))
+    lines.append('needs {}'.format(_need_values(sim_info)))
     return _log(lines, output)
 
 
@@ -1028,6 +1097,27 @@ def gravida_swap(mixer: int = 0, element: int = 0, machine: int = 0,
 @sims4.commands.Command('gravida.gesture', command_type=_LIVE)
 def gravida_gesture(feeling: str = 'movement', _connection=None):
     return _run('gravida.gesture', _gesture, _connection, feeling)
+
+
+@sims4.commands.Command('gravida.kin', command_type=_LIVE)
+def gravida_kin(_connection=None):
+    return _run('gravida.kin', _kin, _connection)
+
+
+@sims4.commands.Command('gravida.pick', command_type=_LIVE)
+def gravida_pick(name: str = '', _connection=None):
+    return _run('gravida.pick', _pick, _connection, name)
+
+
+@sims4.commands.Command('gravida.play', command_type=_LIVE)
+def gravida_play(_connection=None):
+    return _run('gravida.play', _play, _connection)
+
+
+@sims4.commands.Command('gravida.nature', command_type=_LIVE)
+def gravida_nature(occult: str = 'VAMPIRE', condition: float = 0.0, temper: float = 0.0,
+                   _connection=None):
+    return _run('gravida.nature', _nature, _connection, occult, condition, temper)
 
 
 @sims4.commands.Command('gravida.hour', command_type=_LIVE)

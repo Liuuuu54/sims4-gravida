@@ -42,7 +42,8 @@ class Stat:
 
 
 class Mother:
-    is_human, age, species, is_pregnant = True, 5, 1, True
+    is_human, age, species, is_pregnant, sim_id = True, 5, 1, True, 1
+    occult_types = 1
 
     def __init__(self, start, *babies):
         self.stat = Stat(start * 100)
@@ -96,6 +97,23 @@ class PregnancyTests(unittest.TestCase):
         self.gestures = [call[0][1] for call in play.call_args_list]
         self.felt = [call[0][1] for call in feel.call_args_list]
         return seen, 'grief' in self.felt
+
+    def test_a_baby_changes_her_needs_once_an_hour_until_labor(self):
+        with mock.patch.object(pregnancy.needs, 'change') as change:
+            self.live(Mother(0.5, baby(0.5)), ())
+            change.assert_not_called()
+        mother = Mother(0.5, baby(0.5))
+        effects = mock.Mock(needs={'hunger': -3}, moods={'vampire_need': 'no plasma'}, temper=7,
+                            rages=True)
+        with mock.patch.object(pregnancy.needs, 'change') as change, \
+                mock.patch.object(pregnancy, 'live_hour', return_value=effects) as hour:
+            moods, _ = self.live(mother, ())
+        self.assertIn('vampire_need', moods)
+        self.assertIn('werewolf_rage', self.felt)
+        self.assertEqual(mother.ledger.temper, 7)
+        self.assertEqual(self.last_moods, set())
+        change.assert_called_with(mother, 'hunger', -3)
+        self.assertEqual(change.call_count, hour.call_count - 1)  # the first call only looks
 
     def test_an_ordinary_pregnancy_ends_on_time(self):
         mother = Mother(0.5, baby(0.5))

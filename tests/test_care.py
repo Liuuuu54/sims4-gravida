@@ -28,14 +28,15 @@ class CareTests(unittest.TestCase):
         phases = [phase for phases in MOONS.values() for phase in phases]
         self.assertEqual(set(MOONS), set(OCCULTS))
         self.assertEqual((len(phases), len(set(phases))), (8, 8))
-        self.assertGreater(change({'new moon'}, HOUR, ['ALIEN']), 0)
+        self.assertGreater(change({'waning crescent'}, HOUR, ['ALIEN']), 0)
         self.assertEqual(change({'full moon'}, HOUR, ['ALIEN']), 0)
 
-    def test_the_human_moon_is_weaker_and_only_for_humans(self):
-        human = change({'waxing gibbous'}, HOUR)
-        self.assertTrue(0 < human < change({'full moon'}, HOUR, ['WEREWOLF']))
-        self.assertEqual(change({'waxing gibbous'}, HOUR, ['WEREWOLF']), 0)
-        self.assertEqual(felt({'waxing gibbous'}, [[]]), {('human', 'care'): 'waxing gibbous'})
+    def test_humans_have_no_moon_and_two_nights_share_one_effect(self):
+        for phase in {phase for phases in MOONS.values() for phase in phases}:
+            self.assertEqual(change({phase}, HOUR), 0)
+            self.assertEqual(felt({phase}, [[]]), {})
+        self.assertAlmostEqual(change({'waxing gibbous'}, HOUR, ['MERMAID']) * 2,
+                               change({'full moon'}, HOUR, ['WEREWOLF']))
 
     def test_buffs_are_recognised(self):
         self.assertEqual(conditions(['Buff_Object_Drink_Bartending_2_Foodie', 'x']), {'drinking'})
@@ -74,10 +75,8 @@ class CareTests(unittest.TestCase):
                            live({'drinking'}, 24, resilience=1.4))
 
     def test_every_occult_has_its_own_care_and_harm(self):
-        self.assertEqual(set(OCCULTS) - {'HUMAN'}, {'ALIEN', 'VAMPIRE', 'MERMAID', 'WITCH', 'WEREWOLF', 'FAIRY'})
+        self.assertEqual(set(OCCULTS), {'ALIEN', 'VAMPIRE', 'MERMAID', 'WITCH', 'WEREWOLF', 'FAIRY'})
         for occult, rates in OCCULTS.items():
-            if occult == 'HUMAN':
-                continue
             own = {kind for kind in rates if kind not in RATES}
             self.assertTrue([k for k in own if rates[k] > 0], occult)
             self.assertTrue([k for k in rates if rates[k] < RATES.get(k, 0)], occult)

@@ -24,7 +24,7 @@ from sims4.math import MAX_UINT32
 from sims4.resources import Types
 from terrain import get_water_depth
 
-from gravida import gestures, moods, settings
+from gravida import gestures, moods, needs, settings
 from gravida.birth import (early_labor_chance, holds_labor, is_stillborn, loss_chance,
                            nears_early_labor, nears_loss, outcome)
 from gravida.care import change, conditions, felt, kinds_of_food
@@ -33,6 +33,7 @@ from gravida.hooks import replace, run_after
 from gravida.ledger import MAX_BELLY, Ledger
 from gravida.marks import birth_trait
 from gravida.milk import is_nursing
+from gravida.natures import CRAVING_HOURS, live_hour
 from gravida.sensations import (contraction, contraction_harm, contraction_mood, moon_stirs,
                                 movement, movement_chance, strain)
 
@@ -307,8 +308,8 @@ def _meals_since(sim_info, hours):
             if 0 <= now() - hour < hours]
 
 
-def _recent_foods(sim_info):
-    return {kind for kinds in _meals_since(sim_info, MEAL_HOURS) for kind in kinds}
+def _recent_foods(sim_info, hours=MEAL_HOURS):
+    return {kind for kinds in _meals_since(sim_info, hours) for kind in kinds}
 
 
 def dairy_meals(sim_info):
@@ -359,7 +360,8 @@ def update_care(sim_info):
     # Not saved: after loading, counting starts again from the current age.
     before, ledger.cared_until = getattr(ledger, 'cared_until', age), age
     found = care_conditions(sim_info)
-    if age > before and not ledger.in_labor:
+    time_passed = age > before and not ledger.in_labor
+    if time_passed:
         _care_and_loss(sim_info, ledger, found, age - before)
         if not sim_info.is_pregnant:
             moods.show(sim_info)
@@ -368,7 +370,27 @@ def update_care(sim_info):
             _hold_labor(sim_info, ledger, age, age - before)
             _sensations(sim_info, ledger, found, age, age - before)
     in_labor = ledger.in_labor or gestational_age(sim_info) >= LABOR_BEGINS
-    moods.show(sim_info, {} if in_labor else _moods(ledger, found))
+    if in_labor:
+        moods.show(sim_info)
+        return
+    names = _moods(ledger, found)
+    names.update(_natures(sim_info, ledger, found, time_passed))
+    moods.show(sim_info, names)
+
+
+def _natures(sim_info, ledger, found, time_passed):
+    """What the types of her babies do to her. Returns the moods that tell her."""
+    mother = [kind.name for kind in OccultType if sim_info.occult_types & kind]
+    effects = live_hour([(f, occult_names(f)) for f in ledger.living], found,
+                        _recent_foods(sim_info, CRAVING_HOURS) | found, mother,
+                        not services.time_service().is_day_time(), _moon(), ledger.temper)
+    if time_passed:
+        ledger.temper = effects.temper
+        for need, amount in effects.needs.items():
+            needs.change(sim_info, need, amount)
+        if effects.rages:
+            moods.feel(sim_info, 'werewolf_rage', 'temper')
+    return effects.moods
 
 
 def _care_and_loss(sim_info, ledger, found, step):

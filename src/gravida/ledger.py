@@ -93,6 +93,7 @@ class Ledger:
         # How far they are past the game's own pregnancy, once labor is held back.
         self.overdue = None
         self.tight = 0  # practice contractions, 0 to 3; not saved, they last hours
+        self.temper = 0.0  # of a werewolf baby, up to 100; not saved either
 
     @property
     def living(self):
