@@ -4,7 +4,7 @@
 
 A pregnancy mod for The Sims 4. What a mother eats, where she goes and who the father is all matter, right up to the birth. No expansion pack is required.
 
-> **Version:** the download is 1.0.0. Parts marked **(1.1)** are finished here but not released yet. Made on game version 1.130.87, PC.
+Version 1.1.0, made on game version 1.130.87 (PC). What is new: [changelog](CHANGELOG.md).
 
 ## What changes in your game
 
@@ -21,6 +21,8 @@ A pregnancy mod for The Sims 4. What a mother eats, where she goes and who the f
 
 **Results at birth.** A baby can be born robust, frail or premature. Neglect can bring labor early, good care can bring it a few hours late. Losing a baby is possible but **off by default**.
 
+**She feels them.** From the second trimester on the babies move, and practice contractions come when she overdoes it. Rest ends them.
+
 **Moods tell you how it is going.** There is no panel. The mother's moods hint at how the babies are doing and what type they are, and say where the feeling comes from.
 
 **Nothing is forbidden.** Pregnant Sims can do what other Sims do, even in labor.
@@ -31,18 +33,20 @@ Only adults and older are affected. Teens and pets are left out.
 
 The baby's type counts, not the mother's: a human carrying a vampire baby gets the vampire rules, and twins can want opposite things. If the mother is the same type herself, the effects are lighter or use her own powers.
 
-| Baby | Wants | Avoid | What the mother goes through (1.1) | Its moon (1.1) |
+| Baby | Wants | Avoid | What the mother goes through | Its moon |
 |---|---|---|---|---|
 | Vampire | Plasma, nights outdoors | Sunlight, garlic, heat | Gets hungry faster without plasma. Livelier at night, tired in the sun | New moon |
 | Werewolf | Meat, exercise | Wolfsbane, hunger | Gets hungry faster without meat. Temper builds up until she snaps; exercise helps | Full moon |
 | Mermaid | Water, seafood | Heat, drying out | Hygiene drops faster away from water. The baby sings to people nearby, or shrieks | Gibbous moons |
-| Spellcaster | Magic, creative or focused work (1.1) | Overcharge, curses, exhaustion | Magic builds up and can burst, breaking something nearby. A happy baby repairs things | Waxing crescent |
-| Alien | Stargazing, space, charged crystals (1.1) | Sickness, toxins | Misses company without a charged gem or jewel on her. The baby feeds on its charge | Waning crescent |
-| Fairy | Nature, sunlight, happy people (1.1) | Filth, toxins, bad moods around her (1.1) | Bored without strong feelings nearby. The baby changes her luck, and soaks up gloom | Half moons |
+| Spellcaster | Magic, creative or focused work | Overcharge, curses, exhaustion | Magic builds up and can burst, breaking something nearby. A happy baby repairs things | Waxing crescent |
+| Alien | Stargazing, space, charged crystals | Sickness, toxins | Misses company without a charged gem or jewel on her. The baby feeds on its charge | Waning crescent |
+| Fairy | Nature, sunlight, happy people | Filth, toxins, bad moods around her | Bored without strong feelings nearby. The baby changes her luck, and soaks up gloom | Half moons |
 
 A night outdoors under its own moon is good for the baby. Human babies have no moon.
 
-**Inheritance (1.1):** each baby takes its type from one parent. Aliens now work like the others: alien and human parents have a human or an alien, half and half, never a part alien. Existing part aliens stay as they are and count as human parents. Alien abductions always give an alien.
+**A ghost for a parent:** the baby is born alive, of the usual type, but leaves a ghostly touch on the pregnancy. After dark a happy one keeps the mother company and chases her frights away. An unhappy one plays with the lights. It is no sign of losing the baby.
+
+**Inheritance:** each baby takes its type from one parent. Aliens now work like the others: alien and human parents have a human or an alien, half and half, never a part alien. Existing part aliens stay as they are and count as human parents. Alien abductions always give an alien.
 
 ## Packs
 
@@ -63,11 +67,11 @@ These add more ways to help or harm:
 
 | Pack | Adds |
 |---|---|
-| Crystal Creations | Charged gems and jewels for alien babies. Without it, any collected crystal or metal works (1.1) |
+| Crystal Creations | Charged gems and jewels for alien babies. Without it, any collected crystal or metal works |
 | Seasons | Heat and cold |
 | Spa Day | Massages, yoga, special baths |
-| Outdoor Retreat | Time in nature, constellations, one more animation (1.1) |
-| Cool Kitchen Stuff | One more belly rub animation (1.1) |
+| Outdoor Retreat | Time in nature, constellations, one more animation |
+| Cool Kitchen Stuff | One more belly rub animation |
 | City Living | Bubble blowers |
 | Discover University | Juice kegs |
 | Horse Ranch | Nectar |
@@ -89,7 +93,7 @@ These add more ways to help or harm:
 ## Install
 
 1. Back up your saves (`Documents/Electronic Arts/The Sims 4/saves`).
-2. Download `Gravida_1.0.0.zip` from [Releases](https://github.com/Liuuuu54/sims4-gravida/releases) and unzip it.
+2. Download `Gravida_1.1.0.zip` from [Releases](https://github.com/Liuuuu54/sims4-gravida/releases) and unzip it.
 3. Put the `Gravida` folder into `Documents/Electronic Arts/The Sims 4/Mods`. Do not put it inside another folder there, or the game will not load it.
 4. In Game Options > Other, turn on **Enable Custom Content and Mods** and **Script Mods Allowed**, then restart the game.
 
