@@ -34,8 +34,8 @@ from gravida.ledger import MAX_BELLY, Ledger
 from gravida.marks import birth_trait
 from gravida.milk import is_nursing
 from gravida.natures import CRAVING_HOURS, HELP_COST, live_hour
-from gravida.sensations import (contraction, contraction_harm, contraction_mood, moon_stirs,
-                                movement, movement_chance, strain)
+from gravida.sensations import (contraction, contraction_harm, contraction_mood, haunts,
+                                moon_stirs, movement, movement_chance, strain)
 
 logger = sims4.log.Logger('Gravida')
 LABOR_BEGINS, LABOR = 0.97, 0.975  # of the game's pregnancy
@@ -96,6 +96,10 @@ def get_ledger(sim_info):
     return ledger
 
 
+def _is_haunted(*parents):
+    return any(parent is not None and surroundings.is_ghost(parent) for parent in parents)
+
+
 def conceive(mother, father, origin=PregnancyOrigin.DEFAULT, identical=1):
     """Add a conception to an existing pregnancy. Returns the new fetuses."""
     if not _is_covered(father) or not father.incest_prevention_test(mother):
@@ -109,7 +113,7 @@ def conceive(mother, father, origin=PregnancyOrigin.DEFAULT, identical=1):
         return []
     seed = random.randint(1, MAX_UINT32)
     added = ledger.add(now(), father.sim_id, seed, False, identical=identical,
-                       origin=int(origin))
+                       origin=int(origin), haunted=_is_haunted(mother, father))
     _sync(mother.pregnancy_tracker)
     return added
 
@@ -187,7 +191,8 @@ def _create_with_extras(original, tracker):
             [(data.genetics, data.gender == Gender.MALE) for data in first],
             tracker.get_partner_id(),
             now() - (gestational_age(tracker._sim_info) or 0.0) * TERM_HOURS,
-            tracker._seed, is_full=free <= 0)
+            tracker._seed, is_full=free <= 0, haunted=_is_haunted(
+                tracker._sim_info, services.sim_info_manager().get(tracker.get_partner_id())))
         for data, fetus in zip(first, fetuses):
             _attach(ledger, data, fetus)
             if _is_born(fetus):
@@ -400,6 +405,10 @@ def _natures(sim_info, ledger, found, time_passed):
         surroundings.drain(sim_info, effects.drain)
         _use_magic(sim_info, ledger, effects)
         _be_heard(sim_info, effects.voice)
+        if effects.calms:
+            surroundings.calm(sim_info)
+        if effects.flickers:
+            surroundings.flicker(sim_info)
         for need, amount in effects.needs.items():
             needs.change(sim_info, need, amount)
         if effects.rages:
@@ -464,12 +473,14 @@ def _sensations(sim_info, ledger, found, age, step):
 def _feel_movement(sim_info, ledger, step):
     phase = _moon()
     is_night = not services.time_service().is_day_time()
+    hour = services.time_service().sim_now.hour()
     moving = [f for f in ledger.living if random.random() < movement_chance(
-        f, step, occult_names(f), is_night, phase)]
+        f, step, occult_names(f), is_night, phase, hour)]
     name = movement(moving)
     if name is not None:
         moon = is_night and any(moon_stirs(occult_names(f), phase) for f in moving)
-        moods.feel(sim_info, name, 'moon' if moon else 'quiet night' if is_night else 'movement')
+        moods.feel(sim_info, name, 'chill' if any(haunts(f, hour) for f in moving) else
+                   'moon' if moon else 'quiet night' if is_night else 'movement')
         gestures.play(sim_info, 'movement')
 
 

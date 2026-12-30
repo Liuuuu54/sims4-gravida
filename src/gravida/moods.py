@@ -14,7 +14,8 @@ MOODS = tuple('{}_{}'.format(who, side) for who in TYPES for side in ('care', 'h
     'vampire_need', 'vampire_gift', 'vampire_toll', 'werewolf_need', 'werewolf_gift',
     'alien_need', 'alien_gift', 'alien_toll',
     'fairy_need', 'fairy_gloom', 'fairy_gift', 'fairy_toll',
-    'mermaid_need', 'mermaid_gift', 'mermaid_toll', 'witch_need')
+    'mermaid_need', 'mermaid_gift', 'mermaid_toll', 'witch_need',
+    'ghost_gift', 'ghost_toll')
 # These fade by themselves.
 PASSING = ('grief', 'chest', 'hips', 'kicks', 'kicks_strong', 'kicks_weak', 'kicks_many',
            'werewolf_rage', 'fairy_overflow', 'witch_help', 'witch_burst',

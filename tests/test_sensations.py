@@ -109,6 +109,13 @@ class ContractionTests(unittest.TestCase):
 
 
 class GestureTests(unittest.TestCase):
+    def test_a_ghosts_baby_is_liveliest_in_the_small_hours(self):
+        ghostly = Fetus(1, 0, 1, False, age=0.5, natural=1.0, haunted=True)
+        plain = Fetus(1, 0, 1, False, age=0.5, natural=1.0)
+        late, evening = (movement_chance(ghostly, 0.01, (), True, None, hour) for hour in (2, 22))
+        self.assertGreater(late, evening)
+        self.assertEqual(evening, movement_chance(plain, 0.01, (), True, None, 2))
+
     def test_every_feeling_works_without_packs(self):
         for feeling in FEELINGS:
             self.assertTrue(choices(feeling, False, lambda pack: pack is None), feeling)

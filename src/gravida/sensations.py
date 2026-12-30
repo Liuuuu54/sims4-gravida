@@ -19,6 +19,7 @@ RELIEFS = ('sleep', 'rest', 'water')
 MOST, LATE_MOST = 2, 3  # how strong contractions get
 PUSHING_ON = -0.10  # harm for a whole pregnancy of the strongest ones
 DOING_WELL, DOING_BADLY = 0.04, -0.04
+SMALL_HOURS, HAUNTED = 4, 1.5  # a ghost's baby is liveliest before this hour
 NIGHT, MOON = 1.5, 1.0  # the moon's share comes on top
 
 
@@ -32,7 +33,12 @@ def moon_stirs(occults, phase):
                default=0)
 
 
-def movement_chance(fetus, step, occults=(), is_night=False, phase=None):
+def haunts(fetus, hour):
+    """Whether a ghost's baby is up to something at this hour of the day."""
+    return fetus.haunted and hour < SMALL_HOURS
+
+
+def movement_chance(fetus, step, occults=(), is_night=False, phase=None, hour=12):
     """The chance that she feels this baby during a step of the pregnancy."""
     if fetus.lost or fetus.age < FIRST_TRIMESTER:
         return 0.0
@@ -41,6 +47,8 @@ def movement_chance(fetus, step, occults=(), is_night=False, phase=None):
     rate *= min(max(1 + fetus.condition * 8, 0.2), 2.0)
     if is_night:
         rate *= NIGHT * (1 + MOON * moon_stirs(occults, phase))
+    if haunts(fetus, hour):
+        rate *= HAUNTED
     return _chance(rate, step)
 
 

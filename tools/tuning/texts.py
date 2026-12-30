@@ -127,6 +127,14 @@ TEXTS = {
     'witch_burst': ('Sparks Everywhere', '火花四射'),
     'witch_burst_text': ('It all came out at once. Better check what still works.',
                          '一下子全衝了出來。最好看看家裡還有什麼是好的。'),
+    'ghost_gift': ('A Cool Little Bump', '肚子涼涼的'),
+    'ghost_gift_text': ('Cool to the touch, and full of life. With company like this, the dark '
+                        'holds nothing to be afraid of.',
+                        '摸起來涼涼的，小傢伙卻活蹦亂跳。有它作伴，黑漆漆的夜裡也沒什麼好怕。'),
+    'ghost_toll': ('Who Touched the Lights?', '誰動了燈？'),
+    'ghost_toll_text': ('A sudden chill, and the lamps have a will of their own. The little one is '
+                        'very much alive, and wants looking after.',
+                        '忽然一陣涼意，燈還自己開開關關。小傢伙好端端的，只是在討人照顧。'),
     'near_loss': ('Something Is Wrong', '不太對勁'),
     'near_loss_text': ('The baby is very weak. If this goes on, you could lose it. Good care can '
                        'still turn it around.',
@@ -232,6 +240,9 @@ REASONS = {
     'creating': ('Being Absorbed in Something', '全神投入'),
     'full of magic': ('Too Much Magic Inside', '體內魔力太滿'),
     'witch_help': ('the Little One', '肚子裡的小傢伙'),
+    'chill': ('a Cool Spot Inside', '肚子裡涼涼的一角'),
+    'ghost_gift': ('the Little One', '肚子裡的小傢伙'),
+    'ghost_toll': ('a Hard Time in There', '寶寶一直沒被照顧好'),
     'crystals': ('a Charged Gemstone', '帶著充能的寶石'),
     'no crystals': ('a Strange Longing', '莫名的思念'),
     'alien_gift': ('the Little One', '肚子裡的小傢伙'),

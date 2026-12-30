@@ -14,6 +14,10 @@ BROKENNESS, DIRTINESS = 16633, 16575  # both are at their highest when all is we
 BROKEN, IS_BROKEN = 15079, 15080  # the state, and its value when something is broken
 UNBREAKABLE = 16683  # statistic_Object_Upgrade_GenericLockBrokenness
 DIRTY = 0
+SCARED = 'mood_scared'
+# Ghosts the game itself does not count as dead. For a while: River Styx, WooHoo with a
+# ghost, the seance table, an event. For good: Guidry, Temperance, an urban myth, a potion.
+OTHER_GHOSTS = (405534, 422546, 255360, 385224, 252849, 256353, 284363, 214409)
 CREATIVE_MOODS = ('inspired', 'imaginative', 'focused')
 STRONG = 1  # how intense a mood must be, 0 is the weakest
 GOOD_MOODS = ('happy', 'confident', 'energized', 'flirty', 'focused', 'inspired', 'imaginative',
@@ -106,6 +110,22 @@ def feelings(sim_info):
     return found - {None}
 
 
+def is_ghost(sim_info):
+    """Dead, or a ghost for now."""
+    return sim_info.is_ghost or any(
+        trait.guid64 in OTHER_GHOSTS for trait in sim_info.trait_tracker)
+
+
+def calm(sim_info):
+    """Take away her frights. Those without a timer have a cause that is still there."""
+    frights = [buff for buff in sim_info.Buffs.get_active_buff_types()
+               if buff.commodity is not None and buff.mood_type is not None
+               and buff.mood_type.__name__.lower() == SCARED]
+    for buff in frights:
+        sim_info.remove_buff_by_type(buff)
+    return bool(frights)
+
+
 def _things_near(sim_info):
     """Objects of the household within a few steps, when she is at home."""
     sim, zone = sim_info.get_sim_instance(), services.current_zone()
@@ -143,6 +163,22 @@ def mend(sim_info):
         return False
     stat = random.choice(broken or dirty)
     stat.set_value(stat.max_value)
+    return True
+
+
+def flicker(sim_info):
+    """Switch one lamp near her on or off. False when there is none that works."""
+    lamps = []
+    for thing in _things_near(sim_info):
+        lamp = thing.lighting_component
+        # Leave out what the game calls lit by hand.
+        if (lamp is not None and not lamp.is_power_off()
+                and not thing.has_tag(lamp.MANUAL_LIGHT_TAG)):
+            lamps.append(lamp)
+    if not lamps:
+        return False
+    lamp = random.choice(lamps)
+    lamp.set_light_dimmer_value(0 if lamp.get_light_dimmer_value() else 1)
     return True
 
 

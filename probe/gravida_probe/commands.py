@@ -342,6 +342,65 @@ def _nature(occult, condition, temper, output, _connection):
                 output)
 
 
+def _haunt(name, output, _connection):
+    """Give this Sim, by first name, a ghost's trait or take it away; without a name haunt or
+    release every baby. Then list what counts as a ghost."""
+    from gravida import pregnancy, surroundings
+    from traits.trait_type import TraitType
+    sim_info, lines = _active_sim_info(_connection), []
+    traits = list(sim_info.death_tracker.DEATH_TYPE_GHOST_TRAIT_MAP.values())
+    if name:
+        info, trait = _named(name), traits[0]
+        (info.remove_trait if info.has_trait(trait) else info.add_trait)(trait)
+        lines.append('{} is a ghost: {}'.format(name, surroundings.is_ghost(info)))
+    else:
+        for fetus in pregnancy.get_ledger(sim_info).living:
+            fetus.haunted = not fetus.haunted
+    ledger = pregnancy.get_ledger(sim_info)
+    lines.append('haunted {}'.format([f.haunted for f in ledger.fetuses] if ledger else None))
+    known = {trait.guid64 for trait in traits} | set(surroundings.OTHER_GHOSTS)
+    manager = services.get_instance_manager(sims4.resources.Types.TRAIT)
+    lines.append('other ghost traits {}'.format(sorted(
+        t.__name__ for t in manager.types.values()
+        if t.trait_type == TraitType.GHOST and t.guid64 not in known)))
+    return _log(lines, output)
+
+
+def _frights(add, output, _connection):
+    """List what scares her, and first give her one fright with a timer and one without."""
+    from gravida import surroundings
+    sim_info = _active_sim_info(_connection)
+
+    def scares(buff):
+        return buff.mood_type is not None and buff.mood_type.__name__.lower() == surroundings.SCARED
+    if add:
+        every = sorted((b for b in services.get_instance_manager(
+            sims4.resources.Types.BUFF).types.values() if scares(b)), key=lambda b: b.__name__)
+        for has_timer in (True, False):
+            for buff in every:
+                if (buff.commodity is not None) == has_timer:
+                    (sim_info.add_buff_from_op if has_timer else sim_info.add_buff)(buff)
+                    if sim_info.has_buff(buff):
+                        break
+    return _log(['{} timer {}'.format(b.__name__, b.commodity is not None)
+                 for b in sim_info.Buffs.get_active_buff_types() if scares(b)] or ['none'], output)
+
+
+def _lamps(output, _connection):
+    """Flicker one lamp near her, and list the lamps before and after."""
+    from gravida import surroundings
+    sim_info = _active_sim_info(_connection)
+
+    def state():
+        return [(type(t).__name__, t.lighting_component.get_light_dimmer_value(),
+                 t.lighting_component.is_power_off()) for t in surroundings._things_near(sim_info)
+                if t.lighting_component is not None]
+    before = state()
+    done = surroundings.flicker(sim_info)
+    return _log(['before {}'.format(before), 'flicker {}'.format(done),
+                 'after {}'.format(state())], output)
+
+
 def _need_values(sim_info):
     from gravida import needs
     values = {}
@@ -1220,6 +1279,21 @@ def gravida_feelings(_connection=None):
 def gravida_nature(occult: str = 'VAMPIRE', condition: float = 0.0, temper: float = 0.0,
                    _connection=None):
     return _run('gravida.nature', _nature, _connection, occult, condition, temper)
+
+
+@sims4.commands.Command('gravida.haunt', command_type=_LIVE)
+def gravida_haunt(name: str = '', _connection=None):
+    return _run('gravida.haunt', _haunt, _connection, name)
+
+
+@sims4.commands.Command('gravida.frights', command_type=_LIVE)
+def gravida_frights(add: bool = False, _connection=None):
+    return _run('gravida.frights', _frights, _connection, add)
+
+
+@sims4.commands.Command('gravida.lamps', command_type=_LIVE)
+def gravida_lamps(_connection=None):
+    return _run('gravida.lamps', _lamps, _connection)
 
 
 @sims4.commands.Command('gravida.hour', command_type=_LIVE)

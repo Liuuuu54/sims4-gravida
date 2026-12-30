@@ -101,6 +101,8 @@ MOODS.update({
     'witch_need': (TENSE, 1, TYPES['witch'][1], None),
     'witch_help': (INSPIRED, 2, TYPES['witch'][0], RAGE_MINUTES),
     'witch_burst': (UNCOMFORTABLE, 3, TYPES['witch'][1], RAGE_MINUTES),
+    'ghost_gift': (CONFIDENT, 2, PREGNANT, None),
+    'ghost_toll': (TENSE, 2, WORRIED, None),
 })
 SKILLS = {'werewolf_gift': ('Skill_Physical', 1.25)}  # how fast these grow meanwhile
 # The mood whose interface data we copy, and where its values are.
@@ -217,7 +219,7 @@ def find_machine(game):
 def machine(model, clip, seated):
     """The model with every clip replaced. Texts are found by their distance."""
     data, places = bytearray(model), {}
-    for name in {clip, seated or clip}:
+    for name in sorted({clip, seated or clip}):
         places[name] = len(data)
         data += '@ClipController(clip={}, loop_count=#1)'.format(name).encode() + b'\0'
         data += bytes(-len(data) % 4)

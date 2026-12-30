@@ -35,12 +35,13 @@ def _clamp(value, low, high):
 class Fetus:
     FIELDS = ('father_id', 'conceived_at', 'seed', 'is_male', 'occult', 'origin',
               'age', 'growth', 'condition', 'resilience', 'twin_group', 'extra',
-              'sex_settled', 'game_seed', 'traits', 'natural', 'stopped', 'lost')
+              'sex_settled', 'game_seed', 'traits', 'natural', 'stopped', 'lost', 'haunted')
 
     def __init__(self, father_id, conceived_at, seed, is_male, occult=None, origin=None,
                  age=0.0, growth=1.0, size=None, resilience=None, twin_group=None,
                  extra=False, sex_settled=False, game_seed=None,
-                 traits=None, natural=None, stopped=False, condition=None, lost=False):
+                 traits=None, natural=None, stopped=False, condition=None, lost=False,
+                 haunted=False):
         # Everything innate comes from the seed, so twins sharing it are alike.
         rng = random.Random(seed)
         innate = 1 + rng.uniform(-NATURAL_SPREAD, NATURAL_SPREAD) + (BOY_BONUS if is_male else 0)
@@ -65,6 +66,7 @@ class Fetus:
         self.traits = traits  # ids of what it inherits, such as being a vampire
         self.stopped = stopped  # labor began early, so it grows no further
         self.lost = lost  # kept as a record, so the game's own babies still match
+        self.haunted = haunted  # a parent was a ghost when it was conceived
         self.warned = False  # not saved: the mother is warned again after loading
 
     def care(self, amount):
@@ -185,7 +187,8 @@ class Ledger:
         first = self._first()
         return first is not None and first.game_seed != game_seed
 
-    def sync_first(self, babies, father_id, conceived_at, game_seed=None, is_full=False):
+    def sync_first(self, babies, father_id, conceived_at, game_seed=None, is_full=False,
+                   haunted=False):
         """Match the first conception to the game's own (seed, is_male) list.
 
         Fetuses we already know keep their size and age. In a full household the
@@ -194,6 +197,7 @@ class Ledger:
         known = [f for f in self.fetuses if not f.extra]
         extras = [f for f in self.fetuses if f.extra]
         age = max((f.age for f in known), default=self.oldest_age)
+        haunted = known[0].haunted if known else haunted
         seeds = [seed for seed, _ in babies]
         first = []
         for seed, is_male in babies:
@@ -203,7 +207,8 @@ class Ledger:
                 fetus.set_sex(is_male)
             else:
                 fetus = Fetus(father_id, conceived_at, seed, is_male, age=age,
-                              twin_group=seed if seeds.count(seed) > 1 else None)
+                              twin_group=seed if seeds.count(seed) > 1 else None,
+                              haunted=haunted)
             fetus.game_seed = game_seed
             first.append(fetus)
         left_out = [f for f in known if is_full and f.game_seed == game_seed]

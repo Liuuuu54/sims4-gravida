@@ -105,7 +105,7 @@ class PregnancyTests(unittest.TestCase):
         mother = Mother(0.5, baby(0.5))
         effects = mock.Mock(drain=0, voice=0, magic=0, overflows=False, bursts=False,
                             help_chance=0, needs={'hunger': -3}, moods={'vampire_need': 'no plasma'}, temper=7,
-                            rages=True)
+                            rages=True, calms=False, flickers=False)
         with mock.patch.object(pregnancy.needs, 'change') as change, \
                 mock.patch.object(pregnancy, 'live_hour', return_value=effects) as hour:
             moods, _ = self.live(mother, ())
@@ -115,6 +115,15 @@ class PregnancyTests(unittest.TestCase):
         self.assertEqual(self.last_moods, set())
         change.assert_called_with(mother, 'hunger', -3)
         self.assertEqual(change.call_count, hour.call_count - 1)  # the first call only looks
+
+    def test_a_ghosts_baby_reaches_the_world_around_her(self):
+        effects = mock.Mock(drain=0, voice=0, overflows=False, bursts=False, help_chance=0,
+                            needs={}, moods={}, rages=False, calms=True, flickers=True)
+        with mock.patch.object(pregnancy, 'live_hour', return_value=effects), \
+                mock.patch.object(pregnancy.surroundings, 'calm') as calm, \
+                mock.patch.object(pregnancy.surroundings, 'flicker') as flicker:
+            self.live(Mother(0.5, baby(0.5)), (), until=52)
+        self.assertTrue(calm.called and flicker.called)
 
     def test_an_ordinary_pregnancy_ends_on_time(self):
         mother = Mother(0.5, baby(0.5))

@@ -17,6 +17,31 @@ def hour(*types, age=0.9, condition=0.0, found=(), fed=(), **more):
     return live_hour(babies, set(found), set(fed), **more)
 
 
+class GhostTests(unittest.TestCase):
+    def hour(self, condition, is_night=True, occults=(), **more):
+        fetus = baby(condition=condition)
+        fetus.haunted = True
+        return live_hour([(fetus, list(occults))], set(), {'plasma'}, is_night=is_night, **more)
+
+    def test_a_ghosts_baby_only_shows_after_dark(self):
+        for condition in (-0.05, 0.0, 0.05):
+            effects = self.hour(condition, is_night=False)
+            self.assertEqual((effects.needs, effects.moods), ({}, {}))
+        self.assertEqual(self.hour(0.0).moods, {})
+
+    def test_it_calms_her_or_plays_with_the_lights(self):
+        well, badly = self.hour(0.05), self.hour(-0.05)
+        self.assertEqual((well.calms, well.flickers, set(well.moods)), (True, False, {'ghost_gift'}))
+        self.assertEqual((badly.calms, badly.flickers, set(badly.moods)),
+                         (False, True, {'ghost_toll'}))
+        self.assertEqual((well.needs, badly.needs), ({'fun': 3}, {'energy': -3}))
+
+    def test_it_comes_on_top_of_the_type(self):
+        both = self.hour(-0.05, occults=['VAMPIRE'])
+        self.assertEqual(set(both.moods), {'ghost_toll', 'vampire_toll'})
+        self.assertEqual(both.needs['energy'], -3)  # the same kind never adds up
+
+
 class NatureTests(unittest.TestCase):
     def test_human_babies_ask_for_nothing(self):
         effects = hour(None, found=['sunlight'], is_night=True, phase='full moon')

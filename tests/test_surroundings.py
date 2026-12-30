@@ -147,6 +147,37 @@ class ThingTests(unittest.TestCase):
         self.assertFalse(surroundings.mend(mother))
         self.assertEqual(far.value(surroundings.BROKENNESS), 0)
 
+    def test_one_working_lamp_flickers(self):
+        lamp, dead, candle = (mock.Mock(**{'is_power_off.return_value': off})
+                              for off in (False, True, False))
+        things = [Thing(), Thing(), Thing(), Thing(), Thing(50)]
+        for thing, light in zip(things, (lamp, dead, candle, None, mock.Mock())):
+            thing.lighting_component, thing.has_tag = light, lambda _, by=light: by is candle
+        mother = self.at_home(*things)
+        for now, then in ((0.7, 0), (0, 1)):
+            lamp.get_light_dimmer_value.return_value = now
+            self.assertTrue(surroundings.flicker(mother))
+            lamp.set_light_dimmer_value.assert_called_with(then)
+        self.assertFalse(surroundings.flicker(self.at_home(*things[1:])))
+        candle.set_light_dimmer_value.assert_not_called()
+
+    def test_only_frights_that_would_pass_are_calmed(self):
+        def buff(mood, timer):
+            return SimpleNamespace(commodity=timer, mood_type=type('Mood_' + mood, (), {}))
+        fright, dark, sad = buff('Scared', 1), buff('Scared', None), buff('Sad', 1)
+        mother = mock.Mock()
+        mother.Buffs.get_active_buff_types.return_value = [fright, dark, sad]
+        self.assertTrue(surroundings.calm(mother))
+        mother.remove_buff_by_type.assert_called_once_with(fright)
+
+    def test_who_is_a_ghost(self):
+        def sim(is_ghost, *traits):
+            return SimpleNamespace(is_ghost=is_ghost, trait_tracker=[
+                SimpleNamespace(guid64=guid) for guid in traits])
+        self.assertTrue(surroundings.is_ghost(sim(True)))
+        self.assertTrue(surroundings.is_ghost(sim(False, 5, surroundings.OTHER_GHOSTS[0])))
+        self.assertFalse(surroundings.is_ghost(sim(False, 5)))
+
     def test_only_free_breakable_things_break(self):
         used, locked = Thing(broken=False, in_use=True), Thing(broken=False, locked=1)
         plain, whole = Thing(dirt=50), Thing(broken=False)

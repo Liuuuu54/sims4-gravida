@@ -28,6 +28,7 @@ class Effects:
         self.drain = 0.0  # of the charge in her crystals
         self.voice = 0.0  # what a mermaid baby's song does to the people around, or its shriek
         self.magic, self.bursts, self.help_chance = magic, False, 0.0
+        self.calms, self.flickers = False, False  # what a ghost's baby does
         self._changes = {}
 
     def change(self, need, amount):
@@ -144,6 +145,23 @@ def _witch(effects, baby, power, mother, found, fed, is_night, is_moon):
         effects.help_chance = max(effects.help_chance, 0.6 if is_moon else 0.35)
 
 
+def _ghost(effects, baby, power, is_night):
+    """The touch a ghostly parent leaves, on top of whatever type the baby is.
+
+    It has no need or moon of its own, and only shows after dark.
+    """
+    if not is_night:
+        return
+    if baby.condition <= BADLY:
+        effects.change('energy', -3 * power)
+        effects.flickers = True
+        effects.moods['ghost_toll'] = 'ghost_toll'
+    elif baby.condition >= WELL:
+        effects.change('fun', 3 * power)
+        effects.calms = True
+        effects.moods['ghost_gift'] = 'ghost_gift'
+
+
 NATURES = {'VAMPIRE': _vampire, 'WEREWOLF': _werewolf, 'ALIEN': _alien, 'FAIRY': _fairy,
            'MERMAID': _mermaid, 'WITCH': _witch}
 
@@ -194,6 +212,8 @@ def live_hour(babies, found, fed, mother=(), is_night=False, phase=None, temper=
     effects = Effects(temper, gloom, magic)
     effects.rise = effects.rise_gloom = effects.rise_magic = 0.0
     for baby, occults in babies:
+        if baby.haunted:
+            _ghost(effects, baby, strength(baby.age), is_night)
         for occult in occults:
             if occult in NATURES:
                 NATURES[occult](effects, baby, strength(baby.age), mother, found, fed, is_night,

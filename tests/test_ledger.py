@@ -178,6 +178,19 @@ class GameSyncTests(unittest.TestCase):
         self.assertAlmostEqual(ledger.fetuses[0].age, 0.8)
         self.assertAlmostEqual(ledger.fetuses[1].age, 0.5)
 
+    def test_a_ghostly_parent_marks_only_that_conception(self):
+        ledger = Ledger()
+        ledger.sync_first([(1, True)], 1, 0, haunted=True)
+        ledger.add(5, 2, 9, True)
+        ledger.sync_first([(1, True)], 1, 0)  # alive again
+        ledger.sync_first([(3, True)], 1, 0)  # a reroll
+        self.assertEqual([f.haunted for f in ledger.fetuses], [True, False])
+        saved = Ledger.from_numbers(ledger.to_numbers())
+        self.assertEqual([f.haunted for f in saved.fetuses], [True, False])
+        older = ledger.to_data()
+        del older[0]['haunted']
+        self.assertFalse(Ledger.from_data(older).fetuses[0].haunted)
+
     def test_numbers_survive_saving(self):
         ledger = Ledger()
         ledger.sync_first([(2 ** 32 - 1, True)], 2 ** 63 + 5, 12.25)
