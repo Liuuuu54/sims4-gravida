@@ -24,7 +24,7 @@ from sims4.math import MAX_UINT32
 from sims4.resources import Types
 from terrain import get_water_depth
 
-from gravida import gestures, moods, needs, settings
+from gravida import gestures, moods, needs, settings, surroundings
 from gravida.birth import (early_labor_chance, holds_labor, is_stillborn, loss_chance,
                            nears_early_labor, nears_loss, outcome)
 from gravida.care import change, conditions, felt, kinds_of_food
@@ -293,7 +293,10 @@ def _after_eating(interaction):
 
 
 def ate(sim_info, names, food_id=None):
-    kinds = kinds_of_food(names)
+    _remember(sim_info, kinds_of_food(names), food_id)
+
+
+def _remember(sim_info, kinds, food_id=None):
     if kinds:
         # Every bite or sip gets here, so the same food replaces itself.
         recent = [meal for meal in _meals.get(sim_info.sim_id, ())
@@ -343,7 +346,10 @@ def _places(sim_info):
 def care_conditions(sim_info):
     """The set of kinds the mother is going through now."""
     buffs = [buff.__name__ for buff in sim_info.Buffs.get_active_buff_types()]
-    return conditions(buffs, _recent_foods(sim_info), _places(sim_info))
+    found = conditions(buffs, _recent_foods(sim_info), _places(sim_info))
+    if surroundings.crystals(sim_info):
+        found.add('crystals')
+    return found | surroundings.feelings(sim_info)
 
 
 def occult_names(fetus):
@@ -380,16 +386,22 @@ def update_care(sim_info):
 
 def _natures(sim_info, ledger, found, time_passed):
     """What the types of her babies do to her. Returns the moods that tell her."""
+    if 'joy' in found or 'gloom' in found:
+        _remember(sim_info, {'emotions'}, 'emotions')
     mother = [kind.name for kind in OccultType if sim_info.occult_types & kind]
     effects = live_hour([(f, occult_names(f)) for f in ledger.living], found,
                         _recent_foods(sim_info, CRAVING_HOURS) | found, mother,
-                        not services.time_service().is_day_time(), _moon(), ledger.temper)
+                        not services.time_service().is_day_time(), _moon(), ledger.temper,
+                        ledger.gloom)
     if time_passed:
-        ledger.temper = effects.temper
+        ledger.temper, ledger.gloom = effects.temper, effects.gloom
+        surroundings.drain(sim_info, effects.drain)
         for need, amount in effects.needs.items():
             needs.change(sim_info, need, amount)
         if effects.rages:
             moods.feel(sim_info, 'werewolf_rage', 'temper')
+        if effects.overflows:
+            moods.feel(sim_info, 'fairy_overflow', 'gloom')
     return effects.moods
 
 

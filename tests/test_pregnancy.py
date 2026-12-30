@@ -103,7 +103,7 @@ class PregnancyTests(unittest.TestCase):
             self.live(Mother(0.5, baby(0.5)), ())
             change.assert_not_called()
         mother = Mother(0.5, baby(0.5))
-        effects = mock.Mock(needs={'hunger': -3}, moods={'vampire_need': 'no plasma'}, temper=7,
+        effects = mock.Mock(drain=0, overflows=False, needs={'hunger': -3}, moods={'vampire_need': 'no plasma'}, temper=7,
                             rages=True)
         with mock.patch.object(pregnancy.needs, 'change') as change, \
                 mock.patch.object(pregnancy, 'live_hour', return_value=effects) as hour:

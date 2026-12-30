@@ -94,6 +94,7 @@ class Ledger:
         self.overdue = None
         self.tight = 0  # practice contractions, 0 to 3; not saved, they last hours
         self.temper = 0.0  # of a werewolf baby, up to 100; not saved either
+        self.gloom = 0.0  # soaked up by a fairy baby, the same
 
     @property
     def living(self):

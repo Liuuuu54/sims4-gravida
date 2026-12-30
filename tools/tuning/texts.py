@@ -45,17 +45,18 @@ TEXTS = {
     'witch_harm_text': ('Too much wild magic, or too little sleep. The little one cannot hold it '
                         'in.', '魔力太亂，或是太累了。小傢伙快要控制不住。'),
     'alien_care': ('Listening to the Stars', '寶寶在聽星星'),
-    'alien_care_text': ('Under the night sky the little one goes still, as if someone were calling '
-                        'from far away.', '在夜空下，小傢伙靜了下來，好像遠方有誰在呼喚。'),
+    'alien_care_text': ('Under the night sky, or near a glowing stone, the little one goes still, as '
+                        'if someone were calling from far away.',
+                        '在夜空下，或靠近發亮的石頭，小傢伙就靜了下來，好像遠方有誰在呼喚。'),
     'alien_harm': ('Not Used to This World', '寶寶水土不服'),
     'alien_harm_text': ('Germs and fumes hit the little one harder than they should.',
                         '病菌和毒氣，對小傢伙的影響比一般寶寶大得多。'),
     'fairy_care': ('In Full Bloom', '寶寶像花一樣舒展'),
-    'fairy_care_text': ('Sunshine, plants, fresh air: the little one flutters with joy.',
-                        '陽光、植物、新鮮空氣，小傢伙高興得輕輕拍動。'),
+    'fairy_care_text': ('Sunshine, plants, laughter: the little one flutters with joy.',
+                        '陽光、植物、笑聲，小傢伙高興得輕輕拍動。'),
     'fairy_harm': ('Wilting', '寶寶蔫了'),
-    'fairy_harm_text': ('Dirt, smog and fumes: the little one droops like a flower without '
-                        'water.', '髒亂、霧霾、毒氣，小傢伙像缺水的花一樣垂了下來。'),
+    'fairy_harm_text': ('Dirt, fumes, long faces: the little one droops like a flower without '
+                        'water.', '髒亂、毒氣、愁眉苦臉，小傢伙像缺水的花一樣垂了下來。'),
     'vampire_need': ('Something Red, Please', '好想喝點紅紅的'),
     'vampire_need_text': ('No meal fills you for long. The little one is after something else.',
                           '怎麼吃都不頂飽，小傢伙想要的好像不是這個。'),
@@ -75,6 +76,32 @@ TEXTS = {
     'werewolf_rage': ('Seeing Red', '一肚子火'),
     'werewolf_rage_text': ('It just burst out of you, and the little one kicked along.',
                            '一下子全爆發出來，小傢伙還跟著踢。'),
+    'alien_need': ('Far From Home', '莫名地想家'),
+    'alien_need_text': ('You miss a place you have never been. A charged gemstone in your '
+                        'pocket might ease it.',
+                        '好想念一個從沒去過的地方。身上帶著充飽能量的寶石，也許會好一點。'),
+    'alien_gift': ('A Quiet Hum', '低低的嗡鳴'),
+    'alien_gift_text': ('Something hums inside, and your head is as clear as a cloudless night.',
+                        '肚子裡有什麼在低低嗡鳴，腦袋清楚得像沒有雲的夜空。'),
+    'alien_toll': ('Low Battery', '像快沒電了'),
+    'alien_toll_text': ('The little one is not well and draws on everything near, gemstones first and '
+                        'then you.', '小傢伙過得不好，先吸乾身邊的寶石，再來就輪到你。'),
+    'fairy_need': ('Oddly Hollow', '心裡空落落的'),
+    'fairy_need_text': ('Everything is so even. Somebody in there wants a good laugh, or a good '
+                        'cry.', '一切都太平淡了。肚子裡有誰想要一場大笑，或是大哭一場。'),
+    'fairy_gloom': ('A Heavy Heart', '心頭沉甸甸'),
+    'fairy_gloom_text': ('The little one soaks up every bad mood around you and is almost full. Go '
+                         'where people are laughing.',
+                         '周圍的壞心情全被小傢伙吸了進去，快裝不下了。去有笑聲的地方走走吧。'),
+    'fairy_gift': ('A Lucky Streak', '好事接連發生'),
+    'fairy_gift_text': ('Lights turn green and coins turn up. Someone is putting in a good word for '
+                        'you.', '走到哪都順，連地上都撿得到錢。好像有誰在替你說好話。'),
+    'fairy_toll': ('One of Those Days', '諸事不順'),
+    'fairy_toll_text': ('The toast lands butter side down, every time. The little one is out of '
+                        'sorts.', '吐司每次都是抹奶油那面著地。小傢伙正在鬧彆扭。'),
+    'fairy_overflow': ('Too Much to Hold', '再也裝不下了'),
+    'fairy_overflow_text': ('All that borrowed sadness spills out of you at once.',
+                            '吸進去的難過，一口氣全湧了出來。'),
     'near_loss': ('Something Is Wrong', '不太對勁'),
     'near_loss_text': ('The baby is very weak. If this goes on, you could lose it. Good care can '
                        'still turn it around.',
@@ -172,6 +199,15 @@ REASONS = {
     'vampire_gift': ('the Little One', '肚子裡的小傢伙'),
     'vampire_toll': ('a Hard Time in There', '寶寶一直沒被照顧好'),
     'werewolf_gift': ('the Little One', '肚子裡的小傢伙'),
+    'crystals': ('a Charged Gemstone', '帶著充能的寶石'),
+    'no crystals': ('a Strange Longing', '莫名的思念'),
+    'alien_gift': ('the Little One', '肚子裡的小傢伙'),
+    'alien_toll': ('a Hard Time in There', '寶寶一直沒被照顧好'),
+    'joy': ('Joy All Around', '周圍的好心情'),
+    'gloom': ('Gloom All Around', '周圍的壞心情'),
+    'no emotions': ('Too Quiet a Day', '日子太平淡'),
+    'fairy_gift': ('the Little One', '肚子裡的小傢伙'),
+    'fairy_toll': ('a Hard Time in There', '寶寶一直沒被照顧好'),
 }
 TEXTS.update(('from_' + kind.replace(' ', '_'), ('(From {})'.format(english), '（來自{}）'.format(chinese)))
              for kind, (english, chinese) in REASONS.items())

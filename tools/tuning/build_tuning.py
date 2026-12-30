@@ -44,6 +44,7 @@ MODEL_ICON = 0x34B3E09D395F723E
 
 ANGRY, CONFIDENT, ENERGIZED, HAPPY = 14632, 14634, 14636, 14640
 SAD, TENSE, UNCOMFORTABLE = 14643, 14645, 14646
+BORED, FOCUSED, PLAYFUL = 14633, 14639, 14642
 TIRED, FURIOUS, FITNESS = 0xB03CC232F9384E5B, 0xCDA91AB2FFF94C94, 0xF8924C01ED5D4CE4
 PREGNANT, WORRIED, LABOR = 0x3DA968BB826B9623, 0x8CFA2E8A2A2D5695, 0xEC5FD7C8226B6CC4
 MOURNING = 0x7F958BD987BDF6C0
@@ -84,6 +85,14 @@ MOODS.update({
     'werewolf_need': (TENSE, 1, TYPES['werewolf'][1], None),
     'werewolf_gift': (CONFIDENT, 2, FITNESS, None),
     'werewolf_rage': (ANGRY, 4, FURIOUS, RAGE_MINUTES),
+    'alien_need': (SAD, 1, TYPES['alien'][1], None),
+    'alien_gift': (FOCUSED, 2, TYPES['alien'][0], None),
+    'alien_toll': (UNCOMFORTABLE, 2, TIRED, None),
+    'fairy_need': (BORED, 1, TYPES['fairy'][1], None),
+    'fairy_gloom': (TENSE, 2, WORRIED, None),
+    'fairy_gift': (PLAYFUL, 2, TYPES['fairy'][0], None),
+    'fairy_toll': (TENSE, 2, TYPES['fairy'][1], None),
+    'fairy_overflow': (SAD, 4, WORRIED, RAGE_MINUTES),
 })
 SKILLS = {'werewolf_gift': ('Skill_Physical', 1.25)}  # how fast these grow meanwhile
 # The mood whose interface data we copy, and where its values are.

@@ -382,8 +382,55 @@ def _hour(kinds, tight, luck, output, _connection):
     return _log(['moon {!r}, real {}'.format(pregnancy._moon(), sorted(
         pregnancy.care_conditions(sim_info))), 'tight {}'.format(ledger.tight),
         'before {}'.format(before), 'after {}'.format(_need_values(sim_info)),
-        'temper {:.1f}'.format(ledger.temper),
+        'temper {:.1f} gloom {:.1f} stones {}'.format(
+            ledger.temper, ledger.gloom, _charges(sim_info)),
         'moods {} missing {}'.format(active, missing)], output)
+
+
+def _stones(names, charge, nitelite, output, _connection):
+    """Put objects in her pockets, by definition id, with this much charge or as they come."""
+    from gravida import surroundings
+    from objects.system import create_object
+    sim_info = _active_sim_info(_connection)
+    sim = sim_info.get_sim_instance()
+    lines = []
+    for name in names.split(','):
+        obj = create_object(int(name))
+        placed = sim.inventory_component.player_try_add_object(obj)
+        stat = obj.get_stat_instance(
+            services.get_instance_manager(sims4.resources.Types.STATISTIC).get(surroundings.CHARGE))
+        lines.append('{} placed {} charge {}'.format(
+            type(obj).__name__, placed, None if stat is None else stat.get_value()))
+        if nitelite:
+            value = services.get_instance_manager(
+                sims4.resources.Types.OBJECT_STATE).get(surroundings.NITELITE)
+            obj.set_state(value.state, value)
+        if stat is not None and charge >= 0:
+            stat.set_value(charge)
+    lines.append('useful {}'.format(_charges(sim_info)))
+    return _log(lines, output)
+
+
+def _charges(sim_info):
+    from gravida import surroundings
+    return [(type(obj).__name__, stat and round(stat.get_value(), 1),
+             bool(surroundings._is_nitelite(obj)))
+            for obj, stat in surroundings.crystals(sim_info)]
+
+
+def _feelings(output, _connection):
+    """What the active Sim and the people near her feel, and what a baby makes of it."""
+    from gravida import surroundings
+    sim_info = _active_sim_info(_connection)
+    sim, lines = sim_info.get_sim_instance(), []
+    for other in services.sim_info_manager().instanced_sims_gen():
+        lines.append('{} {} {} at {:.1f}'.format(
+            other.sim_info.first_name, other.sim_info.get_mood().__name__,
+            other.sim_info.get_mood_intensity(), (other.position - sim.position).magnitude()))
+    lines.append('found {}'.format(sorted(surroundings.feelings(sim_info))))
+    tracker = sim_info.luck_tracker
+    lines.append('luck level {}'.format(tracker and tracker.try_get_luck_level_index()))
+    return _log(lines, output)
 
 
 def _alone(output, _connection):
@@ -1112,6 +1159,17 @@ def gravida_pick(name: str = '', _connection=None):
 @sims4.commands.Command('gravida.play', command_type=_LIVE)
 def gravida_play(_connection=None):
     return _run('gravida.play', _play, _connection)
+
+
+@sims4.commands.Command('gravida.stones', command_type=_LIVE)
+def gravida_stones(names: str = '', charge: float = -1.0, nitelite: bool = False,
+                   _connection=None):
+    return _run('gravida.stones', _stones, _connection, names, charge, nitelite)
+
+
+@sims4.commands.Command('gravida.feelings', command_type=_LIVE)
+def gravida_feelings(_connection=None):
+    return _run('gravida.feelings', _feelings, _connection)
 
 
 @sims4.commands.Command('gravida.nature', command_type=_LIVE)

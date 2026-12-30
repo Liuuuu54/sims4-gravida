@@ -1,0 +1,98 @@
+import os
+import sys
+import unittest
+from types import SimpleNamespace
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
+
+services = mock.MagicMock()
+with mock.patch.dict(sys.modules, {'services': services, 'sims4': mock.MagicMock(),
+                                   'sims4.resources': mock.MagicMock()}):
+    from gravida import surroundings
+surroundings.services = services  # another test may have loaded it first
+
+
+class Stat:
+    min_value = 0
+
+    def __init__(self, value):
+        self.value = value
+
+    def get_value(self):
+        return self.value
+
+    def add_value(self, amount):
+        self.value += amount
+
+
+def stone(name, charge=None):
+    kind = type('object_Collectible_' + name, (), {'get_stat_instance': lambda self, _: self.stat})
+    made = kind()
+    made.state_component = SimpleNamespace(state_value_active=lambda _: 'nitelite' in name)
+    made.stat = None if charge is None else Stat(charge)
+    return made
+
+
+def person(mood, intensity, x=0, buffs=(), carries=(), is_human=True):
+    kind = type('Mood_' + mood, (), {})
+    active = [type(name, (), {'mood_type': kind}) for name in buffs]
+    info = SimpleNamespace(get_mood=lambda: kind, get_mood_intensity=lambda: intensity,
+                           Buffs=SimpleNamespace(get_active_buff_types=lambda: active),
+                           is_human=is_human)
+    position = mock.MagicMock(x=x)
+    position.__sub__ = lambda a, b: SimpleNamespace(magnitude=lambda: abs(a.x - b.x))
+    sim = SimpleNamespace(sim_info=info, position=position, inventory_component=list(carries))
+    info.get_sim_instance = lambda: sim
+    return info
+
+
+class CrystalTests(unittest.TestCase):
+    def has_pack(self, there):
+        services.get_instance_manager.return_value.get.return_value = 'charge' if there else None
+
+    def test_only_charged_stones_help_with_the_pack(self):
+        self.has_pack(True)
+        stones = [stone('Crystal_ruby'), stone('Crystal_jet', 0), stone('Crystal_rose', 90)]
+        found = surroundings.crystals(person('Fine', 0, carries=stones))
+        self.assertEqual([obj for obj, _ in found], [stones[2]])
+
+    def test_any_crystal_or_metal_helps_without_it(self):
+        self.has_pack(False)
+        stones = [stone('Crystal_ruby'), stone('Metal_furium'), stone('Frog_RedSolid')]
+        mother = person('Fine', 0, carries=stones)
+        self.assertEqual([obj for obj, _ in surroundings.crystals(mother)], stones[:2])
+        surroundings.drain(mother, 20)
+
+    def test_nitelite_goes_first_and_lasts_longer(self):
+        self.has_pack(True)
+        best, other = stone('Crystal_nitelite', 50), stone('Crystal_ruby', 200)
+        mother = person('Fine', 0, carries=[other, best])
+        surroundings.drain(mother, 20)
+        self.assertEqual((best.stat.value, other.stat.value), (40, 200))
+        best.stat.value = 0
+        surroundings.drain(mother, 20)
+        self.assertEqual(other.stat.value, 180)
+
+
+class FeelingTests(unittest.TestCase):
+    def feel(self, mother, *others):
+        services.sim_info_manager.return_value.instanced_sims_gen.return_value = [
+            info.get_sim_instance() for info in (mother,) + others]
+        return surroundings.feelings(mother)
+
+    def test_strong_moods_near_her_count(self):
+        calm = person('Fine', 0)
+        self.assertEqual(self.feel(calm, person('Happy', 2, 3), person('Sad', 1, 5)),
+                         {'joy', 'gloom'})
+        self.assertEqual(self.feel(calm, person('Happy', 0, 3), person('Sad', 2, 50),
+                                   person('Angry', 2, 1, is_human=False)), set())
+
+    def test_moods_of_the_pregnancy_do_not_feed_themselves(self):
+        self.assertEqual(self.feel(person('Tense', 1, buffs=['Gravida_Mood_fairy_toll'])), set())
+        self.assertEqual(self.feel(person('Tense', 1, buffs=['Gravida_Mood_tight', 'buff_Work'])),
+                         {'gloom'})
+
+
+if __name__ == '__main__':
+    unittest.main()

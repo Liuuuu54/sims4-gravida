@@ -92,7 +92,8 @@ NOT_DAIRY = ('lactosefree', 'vegan', 'soy', 'sorbet', 'cowplant', 'breast', 'mar
 DAIRY_HOURS = 24
 
 # Where she is also counts: 'sunlight', 'night sky', 'water' and the phase of the
-# moon come from the game's world instead of from buffs.
+# moon come from the game's world instead of from buffs. So do 'crystals' she
+# carries, and 'joy' and 'gloom', the strong feelings around her.
 
 # Each occult type has moon phases of its own. Human babies have none, so a baby
 # that never answers to the moon is a hint in itself.
@@ -126,12 +127,12 @@ OCCULTS = {
         'wild magic': -0.25, 'exhausted': -0.20,
     },
     'ALIEN': {
-        'stars': 0.12, 'night sky': 0.05,
+        'stars': 0.12, 'crystals': 0.08, 'night sky': 0.05,
         'sickness': -0.25, 'toxins': -0.20,
     },
     'FAIRY': {
-        'nature': 0.12, 'sunlight': 0.05,
-        'filth': -0.20, 'toxins': -0.25,
+        'nature': 0.12, 'joy': 0.06, 'sunlight': 0.05,
+        'gloom': -0.10, 'filth': -0.20, 'toxins': -0.25,
     },
 }
 for _occult, _phases in MOONS.items():

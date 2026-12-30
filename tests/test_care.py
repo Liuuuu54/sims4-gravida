@@ -9,7 +9,7 @@ from gravida.care_data import BUFFS, FOODS, MOONS, OCCULTS, RATES
 from gravida.ledger import Fetus
 
 HOUR = 1 / 72
-PLACES = {'sunlight', 'night sky', 'water'}.union(*MOONS.values())
+PLACES = {'sunlight', 'night sky', 'water', 'crystals', 'joy', 'gloom'}.union(*MOONS.values())
 
 
 def live(found, hours, occults=(), **fetus):

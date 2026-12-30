@@ -152,7 +152,8 @@ class TextTests(unittest.TestCase):
             'grief', 'chest', 'hips', 'near_loss', 'near_labor', 'overdue', 'dairy', 'nursing',
             'tight', 'movement', 'quiet night', 'moon',
              'no plasma', 'no meat', 'temper', 'vampire_gift', 'vampire_toll',
-             'werewolf_gift'})
+             'werewolf_gift', 'no crystals', 'alien_gift', 'alien_toll',
+                             'no emotions', 'fairy_gift', 'fairy_toll'})
 
     def test_the_official_name_of_fairies(self):
         self.assertNotIn('精靈', ''.join(chinese for _, chinese in TEXTS.values()))

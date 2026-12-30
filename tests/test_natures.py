@@ -92,13 +92,60 @@ class NatureTests(unittest.TestCase):
     def test_temper_goes_with_the_baby(self):
         self.assertEqual(hour(None, temper=80).temper, 0)
 
+    def test_crystals_keep_an_alien_company(self):
+        alone, held = hour('ALIEN'), hour('ALIEN', found=['crystals'])
+        self.assertLess(alone.needs['social'], hour('ALIEN', mother=['ALIEN']).needs['social'])
+        self.assertEqual((alone.drain, held.needs, held.moods), (0, {}, {}))
+        self.assertGreater(held.drain, hour('ALIEN', age=0.1, found=['crystals']).drain)
+        moon = hour('ALIEN', found=['crystals'], is_night=True, phase='waning crescent')
+        self.assertLess(moon.drain, held.drain)
+        self.assertGreater(moon.needs['energy'], 0)
+
+    def test_an_alien_shares_its_energy_or_takes_hers(self):
+        well = hour('ALIEN', condition=0.05, found=['crystals'])
+        self.assertGreater(well.needs['energy'], 0)
+        self.assertNotIn('energy', hour('ALIEN', condition=0.05).needs)
+        badly = hour('ALIEN', condition=-0.05, found=['crystals'])
+        self.assertLess(badly.needs['energy'], 0)
+        self.assertGreater(badly.drain, well.drain)
+
+    def test_a_fairy_lives_on_feelings(self):
+        self.assertLess(hour('FAIRY').needs['fun'], 0)
+        self.assertEqual(set(hour('FAIRY', mother=['FAIRY']).needs), {'appetite'})
+        fed = hour('FAIRY', fed=['emotions'])
+        self.assertEqual((fed.needs, fed.moods), ({}, {}))
+
+    def test_a_fairy_and_luck(self):
+        def luck(condition, phase=None):
+            return hour('FAIRY', condition=condition, fed=['emotions'], is_night=True,
+                        phase=phase).needs.get('luck', 0)
+        self.assertGreater(luck(0.05, 'first quarter'), luck(0.05))
+        self.assertGreater(luck(0.05), luck(0.05, 'third quarter'))
+        self.assertGreater(luck(0, 'first quarter'), 0)
+        self.assertLess(luck(0, 'third quarter'), 0)
+        self.assertLess(luck(-0.05, 'third quarter'), luck(-0.05))
+
+    def test_gloom_fills_a_fairy_up(self):
+        gloom, warned, hours = 0.0, False, 0
+        while hours < 48:
+            effects = hour('FAIRY', found=['gloom'], fed=['emotions'], gloom=gloom)
+            gloom, hours = effects.gloom, hours + 1
+            warned |= 'fairy_gloom' in effects.moods
+            if effects.overflows:
+                break
+        self.assertTrue(warned and 8 <= hours <= 12, hours)
+        self.assertLess(effects.needs['luck'], 0)
+        self.assertEqual(hour('FAIRY', found=['joy'], gloom=15).gloom, 0)
+        self.assertEqual(hour(None, gloom=80).gloom, 0)
+
     def test_every_mood_has_a_name_a_text_and_a_reason(self):
         sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools', 'tuning'))
         from texts import TEXTS
         for kind in NATURES:
             for condition in (-0.05, 0.05):
                 for temper in (0, 70):
-                    effects = hour(kind, condition=condition, is_night=True, temper=temper)
+                    effects = hour(kind, condition=condition, is_night=True, temper=temper,
+                                   gloom=temper)
                     for name, reason in effects.moods.items():
                         for key in (name, name + '_text', 'from_' + reason.replace(' ', '_')):
                             self.assertIn(key, TEXTS)
