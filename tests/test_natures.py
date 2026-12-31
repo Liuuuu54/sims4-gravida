@@ -208,6 +208,19 @@ class NatureTests(unittest.TestCase):
         self.assertGreater(effects.help_chance, 0)
         self.assertFalse(effects.bursts)
 
+    def test_a_dormant_mother_bears_it_better(self):
+        for kind, need in (('VAMPIRE', 'hunger'), ('WEREWOLF', 'hunger'), ('ALIEN', 'social'),
+                           ('FAIRY', 'fun'), ('MERMAID', 'hygiene')):
+            half = hour(kind, mother=['HUMAN', 'dormant ' + kind]).needs
+            self.assertEqual(set(half), {need})  # nothing only an occult has
+            self.assertAlmostEqual(half[need], hour(kind).needs[need] / 2)
+            other = 'dormant WITCH' if kind != 'WITCH' else 'dormant ALIEN'
+            self.assertEqual(hour(kind, mother=[other]).needs, hour(kind).needs)
+        self.assertAlmostEqual(hour('WITCH', mother=['dormant WITCH']).magic,
+                               hour('WITCH').magic / 2)
+        self.assertAlmostEqual(hour('WEREWOLF', mother=['dormant WEREWOLF']).temper,
+                               hour('WEREWOLF').temper / 2)
+
     def test_every_mood_has_a_name_a_text_and_a_reason(self):
         sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools', 'tuning'))
         from texts import TEXTS

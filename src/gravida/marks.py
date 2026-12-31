@@ -5,6 +5,7 @@ from interactions import ParticipantType
 from sickness.sickness_service import SicknessService
 from sims4.resources import Types
 
+from gravida.bloodlines import DORMANT
 from gravida.hooks import replace
 from gravida.ids import fnv64
 
@@ -21,6 +22,16 @@ def birth_trait(mark):
 def has_mark(sim_info, mark):
     trait = birth_trait(mark)
     return trait is not None and sim_info.has_trait(trait)
+
+
+def dormant_type(sim_info):
+    """The occult type that sleeps in this Sim, such as 'VAMPIRE', or None."""
+    manager = services.get_instance_manager(Types.TRAIT)
+    for kind, guid in DORMANT.items():
+        trait = manager.get(guid)
+        if trait is not None and sim_info.has_trait(trait):
+            return kind
+    return None
 
 
 def outgrow(sim_info):

@@ -53,6 +53,9 @@ class Mother:
         tracker.gravida_ledger = self.ledger = Ledger(babies)
         tracker.clear_pregnancy.side_effect = lambda: setattr(self, 'is_pregnant', False)
 
+    def has_trait(self, _):
+        return False
+
     def get_tracker(self, _):
         return self
 

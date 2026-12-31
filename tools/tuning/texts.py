@@ -13,6 +13,61 @@ TEXTS = {
     'premature': ('Premature', '早產兒'),
     'premature_text': ('Born too early. Learns skills slower until the teen years.',
                        '太早出生。青少年之前技能學得比較慢，之後就會追上。'),
+    # Dormant bloodlines, named like the game's own "Dormant Wolf".
+    'dormant_vampire': ('Dormant Vampire', '休眠中的吸血鬼'),
+    'dormant_vampire_text': (
+        'Vampire blood runs in this family, but it sleeps. They say it stirs in Forgotten Hollow '
+        'on the darkest nights, at the taste of plasma.',
+        '家族裡流著吸血鬼的血，只是還在沉睡。聽說在遺忘山谷最黑的夜裡，嚐到血漿的滋味，它就會騷動。'),
+    'dormant_witch': ('Dormant Spellcaster', '休眠中的魔法師'),
+    'dormant_witch_text': (
+        'Magic runs in this family, but it sleeps. They say it stirs in the Magic Realm under a '
+        'young, growing moon, when touched by magic.',
+        '家族裡流著魔力，只是還在沉睡。聽說新生的月牙漸漸變寬時，在魔法世界裡碰到魔法，它就會騷動。'),
+    'dormant_fairy': ('Dormant Fairy', '休眠中的仙子'),
+    'dormant_fairy_text': (
+        'Fairy essence runs in this family, but it sleeps. They say it stirs under half a moon, '
+        'in the waters where the first fairies were born.',
+        '家族裡流著仙子本質，只是還在沉睡。聽說在月亮剩一半的夜裡，泡進最早的仙子誕生的那池泉水，它就會騷動。'),
+    'dormant_mermaid': ('Dormant Mermaid', '休眠中的人魚'),
+    'dormant_mermaid_text': (
+        'The sea runs in this family, but it sleeps. They say it stirs in the waves of Sulani, '
+        'on nights when the moon is almost round.',
+        '家族裡流著大海的血，只是還在沉睡。聽說在月亮將近圓滿的夜裡，投入索拉尼群島的海浪，它就會騷動。'),
+    'dormant_alien': ('Dormant Alien', '休眠中的外星人'),
+    'dormant_alien_text': (
+        'Something in this family is not from this world, but it sleeps. They say it stirs under '
+        'the last sliver of moon: in the home world, or here, for one who looks up at the stars '
+        'with a glowing stone in hand.',
+        '家族裡有一部分不屬於這個世界，只是還在沉睡。聽說在月亮只剩最後一彎的夜裡，回到母星，'
+        '或是帶著發亮的石頭仰望星空，它就會騷動。'),
+    'awaken_vampire': ('The Blood Stirs', '血脈騷動'),
+    'awaken_vampire_text': (
+        'No moon, and the taste of plasma will not fade. Something old opens its eyes inside '
+        '{0.SimFirstName}. Let it wake, and become a vampire?',
+        '沒有月亮，血漿的滋味久久不散。{0.SimFirstName}體內有什麼古老的東西睜開了眼睛。要讓它醒來，成為吸血鬼嗎？'),
+    'awaken_witch': ('The Magic Stirs', '魔力騷動'),
+    'awaken_witch_text': (
+        'The magic does not slip through the fingers of {0.SimFirstName} tonight. It answers. Let '
+        'it wake, and become a spellcaster?',
+        '今晚，魔法沒有從{0.SimFirstName}的指縫溜走，而是有了回應。要讓它醒來，成為魔法師嗎？'),
+    'awaken_fairy': ('The Spring Remembers', '泉水還記得'),
+    'awaken_fairy_text': (
+        'The water knows {0.SimFirstName}, and something flutters between the shoulder blades. '
+        'Let it wake, and become a fairy?',
+        '泉水認得{0.SimFirstName}，肩胛骨之間好像有什麼在輕輕拍動。要讓它醒來，成為仙子嗎？'),
+    'awaken_mermaid': ('The Tide Calls', '潮水在呼喚'),
+    'awaken_mermaid_text': (
+        'The waves sound like a voice {0.SimFirstName} has always known. Let it wake, and become '
+        'a mermaid?',
+        '海浪聽起來，像是{0.SimFirstName}一直都認得的聲音。要讓它醒來，成為人魚嗎？'),
+    'awaken_alien': ('The Stars Answer', '星星回應了'),
+    'awaken_alien_text': (
+        'Someone far away is calling, and for the first time {0.SimFirstName} understands every '
+        'word. Let it wake, and become an alien?',
+        '遠方有誰在呼喚，而{0.SimFirstName}第一次聽懂了每一個字。要讓它醒來，成為外星人嗎？'),
+    'awaken_yes': ('Let It Wake', '讓它醒來'),
+    'awaken_no': ('Not Tonight', '今晚先不要'),
     # Moods. They hint at what the baby is without ever naming it.
     'human_care': ('Good for the Baby', '寶寶很舒服'),
     'human_care_text': ('This is doing the little one good.', '這樣對肚子裡的小傢伙很好。'),

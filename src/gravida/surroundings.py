@@ -54,6 +54,17 @@ def crystals(sim_info):
     return [(obj, stat) for obj, stat in pairs if stat is not None]
 
 
+def has_nitelite(sim_info):
+    """A charged one, or any stone without that pack."""
+    return any(stat is None or _is_nitelite(obj) for obj, stat in crystals(sim_info))
+
+
+def carries(sim_info, name):
+    """Whether something whose name starts like this is in the Sim's inventory."""
+    sim = sim_info.get_sim_instance()
+    return sim is not None and any(_name(obj).startswith(name) for obj in sim.inventory_component)
+
+
 def drain(sim_info, amount):
     """Take charge from one stone, the best kind and then the fullest first."""
     if not amount:

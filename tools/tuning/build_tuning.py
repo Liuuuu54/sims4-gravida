@@ -16,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, '..', 'morph'), os.path.join(HERE, '..', '..', 'src')]
 
 from formats import find_resource, package_entries, read_entry  # noqa: E402
+from gravida.bloodlines import OURS  # noqa: E402
 from gravida.gesture_data import GESTURES  # noqa: E402
 from gravida.ids import fnv32, fnv64, text_key  # noqa: E402
 from texts import TEXTS  # noqa: E402
@@ -104,6 +105,9 @@ MOODS.update({
     'ghost_gift': (CONFIDENT, 2, PREGNANT, None),
     'ghost_toll': (TENSE, 2, WORRIED, None),
 })
+# Dormant bloodlines do nothing by themselves, so they have no buff.
+MARKS.update({'Dormant_' + kind.title(): (EVERYONE, TYPES[kind.lower()][0], None, None)
+              for kind in OURS})
 SKILLS = {'werewolf_gift': ('Skill_Physical', 1.25)}  # how fast these grow meanwhile
 # The mood whose interface data we copy, and where its values are.
 MOOD_MODEL = 100188
@@ -118,18 +122,19 @@ MACHINE_MODEL, MACHINE_STATE = 0x12F81515DDB1438A, 'PregnancyBuff'
 PREGNANT_THOUGHT = 26634  # the balloon over the head
 
 
-def trait_xml(name, ages, icon):
+def trait_xml(name, ages, icon, has_buff):
+    buffs = '' if not has_buff else """
+  <L n="buffs"><U><T n="buff_type">{}</T></U></L>""".format(fnv64('Gravida_Buff_' + name))
     return """<?xml version="1.0" encoding="utf-8"?>
 <I c="Trait" i="trait" m="traits.traits" n="Gravida_{name}" s="{id}">
-  <L n="ages">{ages}</L>
-  <L n="buffs"><U><T n="buff_type">{buff}</T></U></L>
+  <L n="ages">{ages}</L>{buffs}
   <T n="display_name">{title:#x}</T>
   <T n="icon">2f7d0004:00000000:{icon:016x}</T>
   <T n="trait_description">{text:#x}</T>
   <E n="trait_type">GAMEPLAY</E>
 </I>""".format(name=name, id=fnv64('Gravida_' + name), icon=icon,
                ages=''.join('<E>{}</E>'.format(age) for age in ages),
-               buff=fnv64('Gravida_Buff_' + name), title=text_key(name.lower()),
+               buffs=buffs, title=text_key(name.lower()),
                text=text_key(name.lower() + '_text'))
 
 
@@ -196,6 +201,9 @@ def trait_simdata(model, name, icon):
     full = b'Gravida_' + name.encode()
     data = swap(model, struct.pack('<I', fnv32(MODEL_NAME.decode())),
                 struct.pack('<I', fnv32(full.decode())))
+    # The name comes last, so a longer one moves nothing.
+    if not data.endswith(MODEL_NAME + b'\0'):
+        raise ValueError('the model trait has changed')
     data = swap(data, MODEL_NAME, full.ljust(len(MODEL_NAME), b'\0'))
     data = swap(data, struct.pack('<Q', MODEL_ICON), struct.pack('<Q', icon))
     texts = (text_key(name.lower()), text_key(name.lower() + '_text'), 0)
@@ -281,9 +289,11 @@ def build(game):
     resources = {}
     for name, (ages, icon, decay, skills) in MARKS.items():
         key = fnv64('Gravida_' + name)
-        resources[TRAIT, 0, key] = trait_xml(name, ages, icon).encode()
+        resources[TRAIT, 0, key] = trait_xml(name, ages, icon, decay is not None).encode()
         resources[SIMDATA, TRAIT_GROUP, key] = trait_simdata(model, name, icon)
-        resources[BUFF, 0, fnv64('Gravida_Buff_' + name)] = buff_xml(name, decay, skills).encode()
+        if decay is not None:
+            resources[BUFF, 0, fnv64('Gravida_Buff_' + name)] = buff_xml(
+                name, decay, skills).encode()
     model, _ = find_resource(game, SIMDATA, MOOD_MODEL)
     for name, (mood, weight, icon, minutes) in MOODS.items():
         key = fnv64('Gravida_Mood_' + name)

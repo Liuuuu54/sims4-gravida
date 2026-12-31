@@ -342,6 +342,70 @@ def _nature(occult, condition, temper, output, _connection):
                 output)
 
 
+def _dormant(kind, name, output, _connection):
+    """Give this Sim, or the active one, a dormant bloodline; without a type only look."""
+    from gravida import dormant, inherit, marks
+    from gravida.bloodlines import DORMANT
+    info = _named(name) if name else _active_sim_info(_connection)
+    if kind:
+        info.add_trait(inherit._trait(DORMANT[kind.upper()]))
+    region = services.current_region()
+    return _log(['{}: carries {}, could awaken {}'.format(
+        info.first_name, marks.dormant_type(info), dormant.sleeping_kind(info)),
+        'region {} {}, {}, signs {}'.format(region.__name__, region.guid64, dormant._moon(),
+                                            sorted(dormant.signs(info)))], output)
+
+
+def _awaken(name, now, output, _connection):
+    """Ask this Sim to awaken, or with True do it at once."""
+    from gravida import dormant
+    info = _named(name) if name else _active_sim_info(_connection)
+    kind = dormant.sleeping_kind(info)
+    if kind and not now:
+        dormant.ask(info, kind)
+    done = dormant.awaken(info) if now else None
+    return _log(['{}: {}, awakened {}, types {}'.format(info.first_name, kind, done,
+                                                      info.occult_types)], output)
+
+
+def _script(output, _connection):
+    """Run gravida_run.py from the mod's folder; what it puts in lines is written down."""
+    path, lines = os.path.join(_output_folder(), 'gravida_run.py'), []
+    with open(path, encoding='utf-8') as handle:
+        code = compile(handle.read(), path, 'exec')
+    info = _active_sim_info(_connection)
+    exec(code, {'lines': lines, 'info': info, 'sim': info.get_sim_instance(), 'named': _named,
+                'services': services, 'sims4': sims4})
+    return _log([str(line) for line in lines], output)
+
+
+def _offers(target, names, output, _connection):
+    """Whether the active Sim may use these interactions on a Sim, by the names of the tuning."""
+    from gravida.ids import fnv64
+    from interactions.aop import AffordanceObjectPair
+    from interactions.context import InteractionContext
+    from interactions.priority import Priority
+    actor = _active_sim_info(_connection).get_sim_instance()
+    sim = _named(target).get_sim_instance() if target else actor
+    context = InteractionContext(actor, InteractionContext.SOURCE_PIE_MENU, Priority.High)
+    offered, lines = set(sim.super_affordances()), []
+    for name in names:
+        found = services.get_instance_manager(sims4.resources.Types.INTERACTION).get(fnv64(name))
+        lines.append('{}: loaded {}, offered {}, {}'.format(
+            name, found is not None, found in offered, found and AffordanceObjectPair(
+                found, sim, found, None).test(context)))
+    lines.append(str(sorted(b.__name__ for b in sim.sim_info.Buffs.get_active_buff_types()
+                            if 'regnan' in b.__name__)))
+    return _log(lines, output)
+
+
+def _children(one, other, output, _connection):
+    """What these two Sims' children inherit."""
+    entries = _named(one).trait_tracker.get_inherited_traits(_named(other))
+    return _log([', '.join('{} {}'.format(weight, getattr(trait, '__name__', None))
+                           for weight, trait in entry) for entry in entries] or ['nothing'], output)
+
+
 def _haunt(name, output, _connection):
     """Give this Sim, by first name, a ghost's trait or take it away; without a name haunt or
     release every baby. Then list what counts as a ghost."""
@@ -1429,6 +1493,31 @@ def gravida_nurse(name: str = '', _connection=None):
 @sims4.commands.Command('gravida.body', command_type=_LIVE)
 def gravida_body(chest: float = 0.0, hips: float = 0.0, _connection=None):
     return _run('gravida.body', _body, _connection, chest, hips)
+
+
+@sims4.commands.Command('gravida.dormant', command_type=_LIVE)
+def gravida_dormant(kind: str = '', name: str = '', _connection=None):
+    return _run('gravida.dormant', _dormant, _connection, kind, name)
+
+
+@sims4.commands.Command('gravida.awaken', command_type=_LIVE)
+def gravida_awaken(name: str = '', now: bool = False, _connection=None):
+    return _run('gravida.awaken', _awaken, _connection, name, now)
+
+
+@sims4.commands.Command('gravida.run', command_type=_LIVE)
+def gravida_run(_connection=None):
+    return _run('gravida.run', _script, _connection)
+
+
+@sims4.commands.Command('gravida.offers', command_type=_LIVE)
+def gravida_offers(target: str = '', *names, _connection=None):
+    return _run('gravida.offers', _offers, _connection, target, names)
+
+
+@sims4.commands.Command('gravida.children', command_type=_LIVE)
+def gravida_children(one: str, other: str, _connection=None):
+    return _run('gravida.children', _children, _connection, one, other)
 
 
 @sims4.commands.Command('gravida.cycle', command_type=_LIVE)

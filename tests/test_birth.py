@@ -11,6 +11,7 @@ from gravida import settings
 from gravida.birth import (early_labor_chance, holds_labor, is_stillborn, loss_chance,
                            nears_early_labor, nears_loss, outcome, woohoo_labor_chance)
 from gravida.care_data import OCCULTS, RATES
+from gravida.bloodlines import OURS  # noqa: E402
 from gravida.ids import fnv32, fnv64, text_key
 from gravida.ledger import Fetus, Ledger
 from texts import REASONS, TEXTS
@@ -144,9 +145,11 @@ class TextTests(unittest.TestCase):
         found = {}
         exec('\n'.join(l for l in source.splitlines() if not l.startswith(('import', 'from'))),
              found)
-        names = found['MOODS'] + found['PASSING'] + ('robust', 'frail', 'premature')
+        names = found['MOODS'] + found['PASSING'] + ('robust', 'frail', 'premature') + tuple(
+            side + kind.lower() for side in ('dormant_', 'awaken_') for kind in OURS)
         moods = {n for n in TEXTS if not n.startswith('from_')}
-        self.assertEqual(moods, {n + end for n in names for end in ('', '_text')})
+        self.assertEqual(moods, {n + end for n in names for end in ('', '_text')}
+                         | {'awaken_yes', 'awaken_no'})
         kinds = set(RATES).union(*OCCULTS.values())
         self.assertEqual(set(REASONS), kinds | {
             'grief', 'chest', 'hips', 'near_loss', 'near_labor', 'overdue', 'dairy', 'nursing',

@@ -27,13 +27,14 @@ from terrain import get_water_depth
 from gravida import gestures, moods, needs, settings, surroundings
 from gravida.birth import (early_labor_chance, holds_labor, is_stillborn, loss_chance,
                            nears_early_labor, nears_loss, outcome)
+from gravida.bloodlines import GREATER_WOLF
 from gravida.care import change, conditions, felt, kinds_of_food
 from gravida.care_data import DAIRY_HOURS, MEAL_HOURS
 from gravida.hooks import replace, run_after
 from gravida.ledger import MAX_BELLY, Ledger
-from gravida.marks import birth_trait
+from gravida.marks import birth_trait, dormant_type
 from gravida.milk import is_nursing
-from gravida.natures import CRAVING_HOURS, HELP_COST, live_hour
+from gravida.natures import CRAVING_HOURS, DORMANT_MOTHER, HELP_COST, live_hour
 from gravida.sensations import (contraction, contraction_harm, contraction_mood, haunts,
                                 moon_stirs, movement, movement_chance, strain)
 
@@ -160,6 +161,8 @@ def _attach(ledger, data, fetus):
     data.traits = [trait for trait in traits if trait is not None]
     fetus.occult = sum(int(kind) for kind, tuning in OccultTracker.OCCULT_DATA.items()
                        if tuning.occult_trait in data.traits)
+    if any(trait.guid64 == GREATER_WOLF for trait in data.traits):
+        fetus.occult |= int(OccultType.WEREWOLF)  # it makes the baby one at birth
     fetus.set_sex(data.gender == Gender.MALE)
     gender = Gender.MALE if fetus.is_male else Gender.FEMALE
     if data.gender != gender:
@@ -289,7 +292,8 @@ def _after_eating(interaction):
     sim_info = getattr(sim, 'sim_info', None)
     if sim_info is None or not _is_covered(sim_info):
         return
-    if not sim_info.is_pregnant and not is_nursing(sim_info):
+    if (not sim_info.is_pregnant and not is_nursing(sim_info)
+            and dormant_type(sim_info) != 'VAMPIRE'):
         return
     if food is None or not hasattr(food, 'has_component'):
         return
@@ -396,6 +400,9 @@ def _natures(sim_info, ledger, found, time_passed):
     if 'water' in found:
         _remember(sim_info, {'splash'}, 'splash')
     mother = [kind.name for kind in OccultType if sim_info.occult_types & kind]
+    sleeping = dormant_type(sim_info) if mother in ([], ['HUMAN']) else None
+    if sleeping is not None:
+        mother.append(DORMANT_MOTHER + sleeping)
     effects = live_hour([(f, occult_names(f)) for f in ledger.living], found,
                         _recent_foods(sim_info, CRAVING_HOURS) | found, mother,
                         not services.time_service().is_day_time(), _moon(), ledger.temper,

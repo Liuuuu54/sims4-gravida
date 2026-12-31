@@ -10,7 +10,8 @@ from gravida.ledger import FIRST_TRIMESTER
 WELL, BADLY = 0.04, -0.04  # what care has done so far to the baby
 CRAVING_HOURS = 12  # how long one right meal lasts
 MOON = 1.5
-ADAPTED = 0.5  # the needs of a mother of the same type
+ADAPTED = 0.5  # the needs of a mother of the same type, awake or dormant
+DORMANT_MOTHER = 'dormant '  # goes before the type she only carries
 MOST_TEMPER = 100
 SHORT_TEMPERED = 60  # when she starts to notice
 MOST_GLOOM, HEAVY_HEARTED = 100, 60  # what a fairy baby can soak up, and when she notices
@@ -43,13 +44,17 @@ def strength(age):
     return 1 / 3 if age < FIRST_TRIMESTER else 2 / 3 if age < 2 * FIRST_TRIMESTER else 1.0
 
 
+def _ease(mother, occult):
+    return ADAPTED if occult in mother or DORMANT_MOTHER + occult in mother else 1
+
+
 def _vampire(effects, baby, power, mother, found, fed, is_night, is_moon):
     moon = MOON if is_moon else 1
     if 'VAMPIRE' in mother:
         effects.change('thirst', -4 * power * moon * ADAPTED)
     elif 'plasma' not in fed:
         # Ordinary food does not fill her for as long as it used to.
-        effects.change('hunger', -5 * power * moon)
+        effects.change('hunger', -5 * power * moon * _ease(mother, 'VAMPIRE'))
         effects.moods['vampire_need'] = 'no plasma'
     if baby.condition <= BADLY:
         effects.change('energy', -3 * power)
@@ -64,7 +69,7 @@ def _vampire(effects, baby, power, mother, found, fed, is_night, is_moon):
 def _werewolf(effects, baby, power, mother, found, fed, is_night, is_moon):
     moon = MOON if is_moon else 1
     if 'meat' not in fed:
-        effects.change('hunger', -4 * power * moon * (ADAPTED if 'WEREWOLF' in mother else 1))
+        effects.change('hunger', -4 * power * moon * _ease(mother, 'WEREWOLF'))
         effects.moods['werewolf_need'] = 'no meat'
     rise = 5 * power * moon * (1.5 if baby.condition <= BADLY else 1)
     if 'sleep' in found:
@@ -73,7 +78,7 @@ def _werewolf(effects, baby, power, mother, found, fed, is_night, is_moon):
         if rise:
             effects.change('fury', rise)  # she has a real one already
     else:
-        effects.rise = max(effects.rise, rise)
+        effects.rise = max(effects.rise, rise * _ease(mother, 'WEREWOLF'))
     if baby.condition >= WELL and 'sleep' not in found:
         effects.moods['werewolf_gift'] = 'werewolf_gift'
 
@@ -85,7 +90,7 @@ def _alien(effects, baby, power, mother, found, fed, is_night, is_moon):
         effects.drain = max(effects.drain,
                             20 * power * (2 if badly else 1) * (0.5 if is_moon else 1))
     else:
-        effects.change('social', -4 * power * (ADAPTED if 'ALIEN' in mother else 1))
+        effects.change('social', -4 * power * _ease(mother, 'ALIEN'))
         effects.moods['alien_need'] = 'no crystals'
     if badly:
         effects.change('energy', -3 * power)
@@ -100,7 +105,7 @@ def _fairy(effects, baby, power, mother, found, fed, is_night, is_moon):
         if 'FAIRY' in mother:
             effects.change('appetite', -8 * power)  # she lives on emotions herself
         else:
-            effects.change('fun', -4 * power)
+            effects.change('fun', -4 * power * _ease(mother, 'FAIRY'))
         effects.moods['fairy_need'] = 'no emotions'
     badly = baby.condition <= BADLY
     if 'gloom' in found:
@@ -118,7 +123,7 @@ def _fairy(effects, baby, power, mother, found, fed, is_night, is_moon):
 def _mermaid(effects, baby, power, mother, found, fed, is_night, is_moon):
     # The tide coming in lets her stay dry, the tide going out carries the song.
     if 'splash' not in fed and is_moon != 'waxing gibbous':
-        effects.change('hygiene', -5 * power * (ADAPTED if 'MERMAID' in mother else 1))
+        effects.change('hygiene', -5 * power * _ease(mother, 'MERMAID'))
         effects.moods['mermaid_need'] = 'no splash'
     sings = is_moon == 'waning gibbous'
     if baby.condition <= BADLY:
@@ -140,7 +145,7 @@ def _witch(effects, baby, power, mother, found, fed, is_night, is_moon):
     if 'WITCH' in mother:
         effects.change('charge', 2.5 * rise)  # her own fades by itself
     else:
-        effects.rise_magic = max(effects.rise_magic, rise)
+        effects.rise_magic = max(effects.rise_magic, rise * _ease(mother, 'WITCH'))
     if not badly and (is_moon or baby.condition >= WELL):
         effects.help_chance = max(effects.help_chance, 0.6 if is_moon else 0.35)
 
