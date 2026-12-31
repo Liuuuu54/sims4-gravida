@@ -219,6 +219,77 @@ Every occult fills the same four slots, so none feels thinner than the others. T
 - From the base game: Nitelite's alien energy, werewolf fury, mermaid hydration and songs, emotion-feeding fairies, and the luck value, which is rerolled on a schedule. The base game has fairy moon moods for every phase except the two quarters, so the fetus fills that gap.
 - Human Sims can drink a plasma drink from the bar; plasma packs still have to be checked.
 
+### Dormant bloodlines (v1.2)
+
+The base game gives only werewolves a dormant bloodline ("Dormant Wolf"). Here every occult type has one: a child who does not inherit the type itself can carry it dormant, pass it on, and awaken it later.
+
+Odds, the same for all six types. Each fetus is rolled on its own, and carries one dormant bloodline at most:
+
+| Parents | Child |
+|---|---|
+| X and a human | 1/2 X, 1/2 dormant X (weights of the base game, such as those of dark ley line vampires, stay) |
+| dormant X and a human | 1/4 X, 1/4 dormant X, 1/2 human |
+| dormant X and dormant X | 1/2 X, 1/2 dormant X |
+| dormant X and X | 3/4 X, 1/4 dormant X (werewolves as in the base game) |
+| dormant X and another type Y | 1/4 X, 3/4 Y |
+| dormant X and dormant Y | 1/8 X, 1/8 Y, 1/4 dormant X, 1/4 dormant Y, 1/4 human |
+
+- Werewolves fade out like the others; in the base game their dormant bloodline never does.
+- The base game lets two dormant wolves have a vampire, by a mistake in its data. Here they do not.
+- Children who already exist are not changed.
+- While dormant, a mother who carries a baby of that type has lighter needs, as a mother of the type would.
+
+Awakening takes the right moon, the right place and the right act, from young adult on and never while pregnant. The player is asked first, and Sims who are not played never awaken by themselves:
+
+| Type | Night | Place | Act |
+|---|---|---|---|
+| Vampire | new moon | Forgotten Hollow | drinks or eats plasma |
+| Spellcaster | waxing crescent | the Magic Realm | touches magic: a mote, a potion, the old books |
+| Fairy | first or third quarter | Everdew, in Innisgreen | soaks in the Moondew Spring |
+| Mermaid | gibbous | Sulani | is in the sea; pools and baths do not count |
+| Werewolf | full moon | Lake Lunvik, in Moonwood Mill | as in the base game |
+| Alien | waning crescent | the alien world, or anywhere on Earth | nothing in the alien world; on Earth, stargazes with a charged nitelite (without Crystal Creations, any crystal or metal) |
+
+### Talking to the babies (v1.2)
+
+In the base game every newborn starts at 45 friendship with each parent and household member, however the pregnancy went. Here it depends on who talked to the belly, and how.
+
+The mother and other adults can do this from the second trimester on, when the babies can hear. The interactions sit in the base game's own Friendly, Funny, Mischief and Mean categories:
+
+| Kind | Examples | Friendship at birth | Leans towards | Right away |
+|---|---|---|---|---|
+| Friendly | talk, sing | up | Sunny, Calm | the baby drifts closer; contractions ease |
+| Funny | jokes, silly faces | up a little | Sunny, Wiggly | a kick or hiccups |
+| Mischief | poke, startle | up or down, by personality | Wiggly, Intense | a hard kick or a roll |
+| Mean | complain, scold | down | Sensitive, Cautious | the baby curls up and goes still; contractions come more easily |
+
+Two more kinds get a menu of their own:
+
+- **Performing**: sing, play an instrument, read a story. Raises friendship and leans towards Calm and Sunny, more so with a higher skill.
+- **Occult**: each type reaches the baby in its own way. Only adults of that type can do it. A baby of the same type answers clearly, any other baby hardly at all, so it also helps to guess the type or rule it out.
+
+| Type | Interaction | A baby of the same type |
+|---|---|---|
+| Alien | telepathy, at the cost of a little brain power | sends back a vague feeling or image |
+| Vampire | listens to the heartbeat | has a strangely slow one, and drifts closer to a whisper |
+| Werewolf | a low howl | grows restless too |
+| Mermaid | a siren's song | goes quiet |
+| Spellcaster | a small spell | makes motes of magic light up |
+| Fairy | shares an emotion | feels the same joy or sadness |
+
+- Each baby remembers each person separately. Friendship at birth stays between about 15 and 80, so nothing is beyond repair.
+- Only the first few times a day count for each person.
+- With multiples, everyone hears it and each reacts in their own way: a joke that a Sunny baby loves can scare a Sensitive one.
+- Mean talk never harms a baby. It affects friendship, personality and contractions, not loss.
+- It works with the uncertain father: whoever kept the mother company is closer to the baby, related or not.
+
+**Personality.** The pregnancy decides which of the base game's six infant traits a baby gets: Calm, Cautious, Intense, Sensitive, Sunny or Wiggly.
+
+- Each baby starts with a random leaning. Talk shifts the odds and never guarantees a result. Identical twins share the starting leaning, but may still end up different.
+- The leaning already shows before birth, in how the baby moves and reacts. No numbers are shown.
+- The trait is given when the newborn becomes an infant, in place of the random one. A trait chosen by the player is kept.
+- It can be turned off, separately from the friendship.
+
 ### Finding out, hiding and the father (v1.2 to v1.4)
 
 The core is who knows what. For each Sim we keep whether they know she is pregnant, who they think the father is, and whether they know there is more than one. All four parts below read this record.
@@ -368,6 +439,7 @@ No pack is required. The core refers to base game tuning only.
 5. Whether unblocked interactions misbehave when they lack suitable animations.
 6. ~~Whether occult type can be fixed at conception and enforced at birth.~~ Yes, checked in game.
 7. How to advance the base game's pregnancy stages when a fetus grows faster than normal.
+8. How to tell an infant trait the player chose from one the game picked at random.
 
 ## 5. Phases and acceptance criteria
 
@@ -419,7 +491,7 @@ Each phase must pass before the next one starts. Always test in a separate save.
 - Done when: a player can guess the baby's occult type from the pregnancy alone, without notifications.
 
 ### Phase 6: Finding out, hiding, connections and ghosts (v1.2 to v1.5)
-- **v1.2**: the record of who knows what, finding out, an uncertain father, per-baby paternity test, confessing and lying, walkstyle toggle.
+- **v1.2**: dormant bloodlines, talking to the babies, the record of who knows what, finding out, an uncertain father, per-baby paternity test, confessing and lying, walkstyle toggle.
 - **v1.3**: hiding, exposure, telling in private and keeping secrets.
 - **v1.4**: hospital checkups, moods for unusual pregnancies, pack connections after birth. The panel only if still needed.
 - **v1.5**: ghost pregnancies, pleading and the drink of rebirth, three ways to slip past him, three birth traits.
@@ -445,7 +517,6 @@ Each phase must pass before the next one starts. Always test in a separate save.
   - **Charmer's Lullaby** (romance): the target not only turns flirty but walks up to the mermaid and accepts her romance more easily.
   - **Mermaid's Kiss** (friendship): friends can WooHoo and stay friends. The other Sim can refuse; it is not mind control.
   - **Siren's Call** (danger): lures a Sim into the water and leaves fear and a changed relationship. Deaths have a switch, off by default.
-- Dormant vampires: a child of vampires who did not inherit it carries a dormant trait, like the base game's `trait_OccultWerewolf_DormantWolf`, and awakens by drinking plasma under a new moon.
 - Perk trees are only for aliens and mermaids: they are the only occults without one in the base game. Aliens could get brain power, gems, mind reading, memory erasing and abductions; mermaids hydration, songs, weather and ocean calls.
 - Alien brain power moves into the needs panel in place of energy. The base game already has the value and a low brain power mood, but hides it.
 - Try first: whether the game can show a new perk tree at all (otherwise use a menu), and whether the needs panel can show brain power.
