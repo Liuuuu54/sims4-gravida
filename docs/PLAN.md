@@ -30,7 +30,7 @@ Turn pregnancy from a three-day wait into gameplay that varies:
 | Stillbirth scenes, lactation, holding babies, strollers | Pandasama Childbirth | Loss caused by harm is ours (off by default); clear our data when a pregnancy ends |
 | Prenatal stretches, squats, labor exercises | Pregnancy In Motion | Only make sure we don't block its interactions |
 | Pregnancy length, litter size and gender settings | MCCC | Respect its settings |
-| Diet, caffeine, chores and other prenatal rules | Responsible Pregnancy | Nothing |
+| Caffeine, chores and other prenatal rules | Responsible Pregnancy | Nothing. Tastes, symptoms and bad sleep are our own, with no special handling for it or RPO |
 | Multiple fathers, repeat conception, per-fetus age | **Gravida** | Core |
 | Belly size by number of babies | **Gravida** | Core |
 | Occult pregnancy differences | **Gravida** | Headline feature |
@@ -87,7 +87,9 @@ The shape stays round at 1.45, in game as well. Offline, it turns pointed at 1.6
 
 Tested in phase 1: the client renders values above 1.0, and only the game's script clamps them. 1.0 is already a large belly, so extra babies add little each.
 
-The base game and medio's Gradual Pregnancy Bump both reset the belly when the pregnancy stage changes, so our value has to be applied after theirs.
+The base game and medio's Gradual Pregnancy Bump both reset the belly when the pregnancy stage changes, so our value takes the place of theirs whenever a stage begins. Finding out about the pregnancy never changes the belly.
+
+It shows late and then grows fast: at a third of the pregnancy only the lower abdomen has risen, by about a centimetre.
 
 ### Belly shape
 
@@ -250,7 +252,93 @@ Awakening takes the right moon, the right place and the right act, from young ad
 | Werewolf | full moon | Lake Lunvik, in Moonwood Mill | as in the base game |
 | Alien | waning crescent | the alien world, or anywhere on Earth | nothing in the alien world; on Earth, stargazes with a charged nitelite (without Crystal Creations, any crystal or metal) |
 
-### Talking to the babies (v1.2)
+### Movement and animations (v1.2)
+
+Her belly moves and she reacts to it, with animations written for this mod from the first frame. They start and end in the game's relaxed stance; nothing else in them comes from the game. Gravida decides when they play, by the same rules as the moods.
+
+The belly and the mother are two layers, each played on its own:
+
+| Belly (at any time, whatever she is doing) | What happens |
+|---|---|
+| Poke | Seven spots; out quickly and back |
+| Push and stay | Six spots; held for about a second, trembling a little |
+| Hand and foot | Two small bumps close together, sliding along |
+| Turning over | A broad swelling glides from one side to the other |
+| Stretch | Hard out at the top of one side and, before that has gone, at the bottom of the other |
+| Hiccups | A small even beat in one spot |
+| Fight | Twins push back at each other; with three or more it breaks out everywhere |
+
+| Mother (now and then, when she is free) | What happens |
+|---|---|
+| Startled | Both hands fly up, she looks down and smiles |
+| One hand | Left or right; waits for an answer, then strokes it |
+| Both arms | Bent over it with both arms around it, until it is quiet and she breathes out |
+| Soothing | One hand holds the belly, the other draws slow circles, two deep breaths |
+| Nudging | One hand holds from below, the other pushes sideways |
+| Practice contraction | She stops, a hand to the small of her back, the belly rises hard, she breathes it away |
+| Labor pain | Bent over, hands on her thighs, the belly hard, slowly up again |
+| Someone else feels it | The game's own Feel Baby socials, unchanged; once the hand lies on her, a baby pushes back |
+
+- **When they move** depends on the baby's temper and on what she is doing. From the start each baby leans towards one of the game's six infant temperaments: a wiggly one moves most, a calm one little; a vacuum cleaner or fireworks startle a sensitive one, while a cautious one goes still; a sunny one likes music and voices; a meal brings hiccups, and a wiggly one starts once she lies down. The lists are in `stir_data.py` and only look at names of interactions, so they cover every pack.
+- They show from the middle of the pregnancy, softly first. About every 45 minutes on average, 25 near the end.
+- **Prenatal care decides how much.** A small baby moves less often, down to half, and softly; a harmed one hardly at all. A big or well-fed one moves strongly. In between, its temper decides: calm and cautious ones are softer, intense and wiggly ones stronger. There are three strengths: a poke comes about 9, 14 or 19 mm out of the belly, a big stretch 13, 20 or 27. Before three quarters of the pregnancy it is one step less.
+- The belly plays through the game's animation overlays (`overlay.py`, `overlays.py`) and is let go afterwards, so the bounce of her walk pauses only for those seconds. Tested in the game while she stands, walks, sits, eats and lies on a bed, and for a fairy: the belly moves and the rest of her goes on as before. Yoga is not tested, nor a fairy with her wings out. Masks reach only the first 165 bones, so the belly bones take the numbers of eight places on her legs.
+- She reacts to about one movement in four or five.
+
+- **Her face** ends in a faint smile. The expression is separate from the movement, so that her attitude (v1.3) can change it without new animations.
+- **Sitting** versions of each, from the same choreography, with her hands on her thighs in between. **Asleep**, only the belly moves and she sleeps on. The game itself hides the belly during a nap on a bed, also without this mod, so there is nothing to see there.
+- **Half lying** on a bed, relaxing, she has the same gestures, with her hands on her belly in between; not practice contractions and labor pains, which need the small of her back or her thighs. The three choices of the Belly menu work there without getting up. This uses the game's `bed_Relax` posture; tested in the game. She only lies on her side for a nap, when the game hides the belly, so there is nothing for that.
+- **Walking**: late in the pregnancy the belly gives with every step (optional add-on). Later: a little in mid-pregnancy, more with several babies, and turning and stairs too.
+- **Running**: "Pick Up the Pace" in the Belly menu, off at first and never chosen by herself. In every trimester she then runs as fast as anyone, indoors too; not during labor. With the add-on she holds her belly: one hand in the second trimester, both in the third, leaning back a little and with less up and down. From the second trimester on, running too far counts as a strain and brings on practice contractions, sooner late in the pregnancy. A werewolf's run on all fours counts the same, a vampire's half, and a fairy's flight not at all. Rest ends them, and only pushing on harms the babies.
+- **One for each occult type of baby**, whoever carries it. When such a baby moves alone, it is about one movement in five; the belly shows it at any time, and she joins in when she is free. Like the moods they hint and never name. Only body and belly, no effects and nothing from packs:
+
+| Baby | What happens |
+|---|---|
+| Vampire | The belly beats like a heart and takes her strength: dizzy, a hand to her forehead and one on her belly, she sways before she stands firm |
+| Werewolf | A volley of kicks bends her over with a grunt |
+| Mermaid | Ripples run over the belly and she sways with them |
+| Spellcaster | A spark: her hand jumps back, then returns carefully |
+| Fairy | A flutter that tickles until she squirms |
+| Alien | She freezes, listening to something, and her hand slowly finds the belly |
+
+**The belly itself.** Eight extra bones let single spots of the belly bulge, by where each baby lies. The spots around it give way too, so it stays round. A kick swells for a third of a second and sinks back slowly, and when a baby moves the shape changes in small steps. The belly grows out of the pelvis: a slider that needs no bones fills the lower abdomen from the pubic bone up, between the groins, before the rest grows. It is fullest around the navel and slopes gently above it. With two babies or more, one more slider pushes it straight ahead, like a blunt cone. Another one fills the belly up to the ribs late in the pregnancy, sooner with several babies. Shortly before the birth the head sinks into the pelvis: the belly hangs lower and the ribs are free again. In the game the upper half of a belly follows the spine and the lower half the hips, so it is squeezed flat when she bends; ours follows the hips as a whole, and so do the hands that hold it. The game's own motions are never replaced; they know nothing of a big belly, so ours is drawn a little smaller, 80% for one baby, 75% for twins and 70% for more, which more than halves how often arms sink into it with triplets. The bones and that fix need the optional movement add-on: the game's skeleton with those bones, and its clothes made to follow them. The add-on is built from the player's own game and never part of the repo. Without it she moves all the same, only the bulges are missing.
+
+### How the babies lie, and her needs (v1.2)
+
+Late in a pregnancy the game drains a lot: bladder 3 times as fast, hunger and energy 1.5 times (in the second trimester 2, 2 and 1.2). Instead it will depend on what a baby presses on, how big it is and how many there are, and is **never worse than the game's own**. No position is "right", and there are no difficult births.
+
+**Care decides the size, size and temper decide the movements, and the position decides what gets pressed.**
+
+| Baby | Movements | Position | Needs |
+|---|---|---|---|
+| Small | Few and soft | Easy to nudge | Less hunger |
+| Big | Strong | Hard to nudge | More hunger |
+| Harmed | Hardly any | Seldom changes | Nothing extra |
+| Lively | Many and strong | Changes often | Pressure comes and goes quickly |
+| Several | Together, fighting | Press on several places, hard to nudge | More of all three |
+
+| Presses on | Effect | Symptom it makes worse (v1.3) |
+|---|---|---|
+| Bladder (low) | Bladder empties sooner, a kick makes it urgent | Frequent bathroom trips |
+| Back (far back) | Energy goes sooner | Back pain |
+| Stomach (high) | A meal fills her to about six tenths, so small meals more often | Heartburn |
+
+First numbers for the third trimester:
+
+| | One, no pressure | One, pressing | Twins | Three or more |
+|---|---|---|---|---|
+| Bladder | 1.4 | 3 | 2 to 3 | 2.5 to 3 |
+| Energy | 1.1 | 1.5 | 1.3 to 1.5 | 1.4 to 1.5 |
+| Hunger | 1.2 | 1.2 | 1.4 | 1.5 |
+
+- **Nudging** always goes the comfortable way, but big babies and several of them may not give way. When it works they stay put for 3 to 8 hours, by temper, and may move back after that. Only the text of a mood tells what is pressed. The position is saved.
+- One baby presses on something about four tenths of the time in mid-pregnancy and seven tenths just before the birth, mostly on the bladder; with triplets something nearly always does.
+- **Other needs do not follow the position.** Fun: goes a little sooner under pressure, and soothing or feeling the babies gives some back. Social: a little from feeling them, more from talking to them (v1.3). Hygiene: about the normal rate late on.
+- **Occult mothers**: it works on the needs they have and skips the others. Vampires use thirst and vampire energy, and a low baby costs a little of that energy instead; a werewolf's fury rises when she is uncomfortable for long; a mermaid's hygiene is her water, so only half as much is added and a soak fills it; a fairy pays with her emotional appetite, not with fun; spellcasters and aliens follow the ordinary rules.
+- Where a baby's occult needs touch the same need, only the stronger one counts. The limit of a quarter stays.
+- How: next to the game's factor on each need we put one of our own, worked out from the game's buff, and its files stay as they are (`position.py`, `drains.py`). Against a pressed stomach, what a meal gives counts 0.6. Tested in game on human, vampire, werewolf, alien, mermaid and fairy mothers: the rates match, nothing piles up over hours or after loading, positions are saved, and nothing is left once labor or the pregnancy is over. Vampires have neither bladder nor energy nor hunger, fairies neither bladder nor hunger, so their own needs stand in.
+
+### Talking to the babies (v1.3)
 
 In the base game every newborn starts at 45 friendship with each parent and household member, however the pregnancy went. Here it depends on who talked to the belly, and how.
 
@@ -262,6 +350,22 @@ The mother and other adults can do this from the second trimester on, when the b
 | Funny | jokes, silly faces | up a little | Sunny, Wiggly | a kick or hiccups |
 | Mischief | poke, startle | up or down, by personality | Wiggly, Intense | a hard kick or a roll |
 | Mean | complain, scold | down | Sensitive, Cautious | the baby curls up and goes still; contractions come more easily |
+
+Each kind has two animations of its own, all new. The babies answer through the belly layer, so any of them goes with any answer:
+
+| Kind | Animation | The babies |
+|---|---|---|
+| Friendly | a high five through the skin; measuring the belly with a tape | kick towards the hand; nothing, only a hint such as "bigger than last time" or "maybe more than one", never a number |
+| Funny | whack-a-mole; playing the belly like a drum | come out all over while she pats after them; kick along |
+| Mischief | a cold drink held against the belly; the cocktail shaker | freeze for a moment, then kick hard; roll over, hiccup |
+| Mean | squeezing the belly; pushing a foot back in | curl up and go still; contractions come more easily |
+
+Only props of the base game. Whether it has a tape measure is not looked up yet.
+
+**The belly as a table.** A switch, off at first. When she sits down without a table, plates, bowls and drinks rest on her belly, steadied by one hand. It takes a big belly: late in the pregnancy, sooner with several babies.
+
+- A kick makes the plate jump, and now and then it spills, which costs hygiene; eating like this is more fun. A belly with several babies is steadier, but is also kicked more. A cold drink makes them kick harder.
+- How: while she eats sitting down, the game hangs the plate from her right hand and aims the left one at it. So only the right hand has to go elsewhere. Not tried in the game yet.
 
 Two more kinds get a menu of their own:
 
@@ -290,11 +394,113 @@ Two more kinds get a menu of their own:
 - The trait is given when the newborn becomes an infant, in place of the random one. A trait chosen by the player is kept.
 - It can be turned off, separately from the friendship.
 
-### Finding out, hiding and the father (v1.2 to v1.4)
+### What the babies like to eat (v1.3)
+
+Food comes in eight kinds: sweet, spicy, sour, meat, seafood, fresh, rich and plain. A dish can be of several. From the start each baby likes one kind and dislikes another; identical twins agree.
+
+| When she | Effect |
+|---|---|
+| Eats what it likes | More filling, and the baby moves happily |
+| Eats what it dislikes | Only half as filling; she feels sick and may throw up |
+| Goes without what it likes for long | A craving; other food fills her less |
+
+- Tastes of multiples may clash. What an occult baby needs to eat comes first.
+- The game has no food preferences, so dishes are sorted by the names of their recipes, the way we tell what she is doing. Of about 1,230 foods in all packs some 84% are recognised so far; more words are needed, and the rest count as ordinary food.
+- Only moods hint at it. The tastes are never listed.
+
+### Pregnancy symptoms (v1.3)
+
+Each pregnancy draws two or three. They can be turned off in the settings, and good care eases them. **Each must really affect needs, skills or movement**; a mood only tells the player what is going on and where it comes from.
+
+| Symptom | When | Effect | Relief |
+|---|---|---|---|
+| Brain fog | Middle, late | The skill she is best at drops for a while and often fails her | A good sleep |
+| Sick from smells | Early | Near one kind of food she throws up, which costs hunger and hygiene, also when others cook it | Walking away, fresh air |
+| Butterfingers | Late | She breaks dishes and trips | Rest |
+| Frequent bathroom trips | Early, late | Her bladder empties sooner, and a push from the baby makes it urgent | A calm baby, for instance after soothing |
+| Swollen feet | Late | After standing for long she walks slowly | Sitting, a bath |
+| Constipation | Middle, late | The toilet takes long and only half relieves her; meat, rich food and sitting all day make it worse | Fresh food, water, a walk |
+| Back pain | Late | Bending, lifting or standing for long hurts, and chores take longer | A massage, lying down |
+| Heartburn | Late | Lying down within two hours of a meal, sleep gives back only half the energy and she may wake; spicy, sour and rich food make it worse | Sitting up for a while, milk |
+
+- Constipation and frequent trips are never drawn together. An occult without the need in question does not draw the symptom. Symptoms alone never starve her or cause an accident.
+- They pull against the tastes: a baby that loves spicy food and a mother with heartburn, or one that hates fresh food while she is constipated.
+- Brain fog is possible: a buff can lower the effective skill level, and the chance of success of an interaction tells which skill it uses (read in the code, not tried in the game). The others are still to be checked, above all making toilets and sleep give back only half.
+- Candidate for later: breathlessness.
+- **Leaking milk** (last of all): late, and not for everyone. More often after dairy, in a hot bath or when a baby cries nearby; costs a little hygiene and is a bit embarrassing in public, until she changes or washes. Only the text of a mood, her clothes look the same. First check whether a pack or Pandasama has something like it.
+
+**Remedies.** They use the Herbalism skill of Outdoor Retreat and are brewed on any stove, no camping needed. Apart from the nourishing soup they only hold symptoms down, and none moves a baby. A higher skill makes them last longer with fewer side effects, and a spoiled one does nothing. Without the pack the other ways to relief still work. To test: whether they can join the game's own menu for brewing.
+
+| Remedy | What it does |
+|---|---|
+| Settling tea | For a while, smells do not make her sick |
+| Easy drink | Ends constipation; her bladder empties sooner afterwards |
+| Stomach soup | She can lie down without heartburn |
+| Back balm | Eases back pain and swollen feet |
+| Sleep tea | Halves a restless night; sleepier the next morning |
+| Nourishing soup | Makes up for harm, as often as she likes, but the medicine builds up |
+
+**Nourishing soup and the medicine baby.** The player may keep harming the babies and hold out on soup, at a price.
+
+- Every bowl works, but only makes up for harm: at best the baby is back to normal, never "Robust".
+- Every bowl adds medicine to each baby. It never fades and is saved. One or two are harmless; close to the limit she gets the mood "Reeks of Medicine". A higher skill makes up for more and adds less.
+- Past the limit the baby is born with the trait **Raised on Medicine**: falls ill 3 times as often (Frail: twice) and for longer, and exercise does not cure it; needs drop at the normal speed; skills such as mixology, herbalism and brewing come 25% faster. It replaces Frail or Robust and can come with Premature.
+- First look through the packs for the skills that fit, and check whether an illness can be made longer.
+
+**Different with an occult baby.** Also for a human mother, as a hint at the type:
+
+| Baby | Change |
+|---|---|
+| Vampire | Garlic makes her sick |
+| Werewolf | Her nose is so keen that smells reach her from far away |
+| Mermaid | Only water helps against swollen feet |
+| Spellcaster | What she drops flies off by itself |
+| Fairy | Brain fog keeps moving to another skill |
+| Alien | Brain fog takes her best skill but sharpens her logic |
+
+### Restless nights (v1.3)
+
+Some nights a baby is so lively that sleep gives back less energy: about a quarter less in the middle of the pregnancy, half near the end, and now and then she wakes once. The belly can be seen moving all night. This comes from the baby and does not count as one of her symptoms.
+
+| Baby | Which nights |
+|---|---|
+| Human | At random, about one in eight in the middle and one in four near the end |
+| Vampire, spellcaster, werewolf, alien | Its own moon: new moon, waxing crescent, full moon, waning crescent |
+| Fairy, mermaid | The quarters, the gibbous moons: twice a cycle, half as strong |
+
+- The pattern is the clue; without one it is human. If the player turns the moon off or fixes it, all nights are random.
+- On their own moon vampires and aliens already give energy back, and the two would cancel out. So she cannot sleep that night but is not tired either, and gets sleepy the next day.
+- Relief: soothing before bed, or for occult babies some time outdoors under their own moon. Wiggly babies are worse, calm ones milder.
+- Each of several babies follows its own moon, and only the strongest counts in one night. With heartburn, too, only the worse one counts.
+
+### Symptoms of occult mothers (v1.4)
+
+An exception: these follow the mother, because her own powers fail her. Each type has a fixed one and draws one or two of the common ones, so never more than a human. Good care eases them, they never kill her, and they share the symptom setting.
+
+| Mother | Symptom | Effect |
+|---|---|---|
+| Vampire | Day and night reversed | Wakes by day and cannot go back to sleep, drowsy at night, vampire energy returns slowly; it never sends her into the sun |
+| Werewolf | Stuck between forms | Changing fails, or she cannot change back for a while; worse at full moon |
+| Mermaid | Unsteady on land | Slow and unable to run in the middle, trips easily late, worse the longer she is away from water; a fall costs fun and never harms the baby. Water helps for hours, and in it she is fine. She never draws swollen feet or butterfingers |
+| Spellcaster | Spells out of tune | The spell she knows best fails most, or turns into another |
+| Fairy | Tired wings | Cannot fly for long late in the pregnancy, and is worn out afterwards |
+| Alien | Slipping disguise | It drops when she is upset or tired, which can also give a hidden pregnancy away |
+
+None is checked in the game yet; the werewolf is the hardest and will be replaced if it cannot be done.
+
+### Children of Servos (v1.4)
+
+Servos are not a full occult type, but their children inherit the trait **Android**, which can come with a birth trait.
+
+- **Strength**: hardly ever falls ill.
+- **Flaw**: shuts down on the spot when out of energy, and sleep recharges more slowly. Herbs and medicine do nothing, the opposite of Raised on Medicine.
+- **To check first**: Servos normally cannot get pregnant, and whether a science baby works is not confirmed. If not, the mod opens science babies to them, but not ordinary pregnancies.
+
+### Finding out, hiding and the father (v1.3 to v1.5)
 
 The core is who knows what. For each Sim we keep whether they know she is pregnant, who they think the father is, and whether they know there is more than one. All four parts below read this record.
 
-**Finding out (v1.2)**
+**Finding out (v1.3)**
 - Until she knows, neither the game's pregnancy notice nor any of our baby moods appear. She only gets vague signs, such as nausea or tight clothes.
 - Three things set the moment: belly size, whether she has been pregnant before, and her Create a Sim personality traits. Experience, a large belly, and perceptive or family-minded traits make it earlier; oblivious, slovenly or workaholic ones later. A pregnancy test skips the wait.
 - Very rarely she only finds out in labor. This replaces the planned cryptic pregnancy.
@@ -302,7 +508,7 @@ The core is who knows what. For each Sim we keep whether they know she is pregna
 - Personality traits from every pack go into one table, each marked with perceptiveness and attitude to children. Unlisted ones, including those from other mods, are neutral. The feeling changes what follows, for example a frightened Sim leans toward hiding it, so it is not only a mood.
 - Others may notice first: doctors, perceptive Sims, Sims who have been pregnant, and vampires and werewolves by smell. They begin with a suspicion and can ask her in private, sometimes before she knows herself.
 
-**Hiding it (v1.3)**
+**Hiding it (v1.4)**
 - Only possible once she knows. Three ways, each with a cost:
 
 | Way | Needs | Effect | Cost |
@@ -315,22 +521,27 @@ The core is who knows what. For each Sim we keep whether they know she is pregna
 - Exposure: taking off the band, an empty ring, swimwear or nudity, being seen with morning sickness or contractions, or going into labor. Everyone who can see her then knows, and hiding again does not make them forget.
 - She can tell someone in private and ask them to keep it secret. Whether they do depends on personality and friendship.
 
-**The father (v1.2)**
+**Her attitude (v1.3)**
+- Finding out sets it: looking forward to it, calm, torn or unwilling. It moves with time, through talk, support and the babies' own movements. Nobody is stuck with it.
+- It tilts the moods about the babies (happy, focused, tense, uncomfortable or sad) and picks the face at the end of each animation.
+- Each baby has its own standing with her, so twins can differ. At birth it sets the friendship and, if the game allows a newborn as the target, one of the game's own sentiments of the mother toward that child: close after much kindness, guilty after a change of heart, bitter after meanness, none after little contact. Otherwise it waits until the child is old enough. She can have sentiments about the father during the pregnancy already.
+
+**The father (v1.3)**
 - With one possible partner around conception she knows who it is. With more she is unsure, and no name is shown.
 - A hospital test covers each baby separately, and only she learns the result. Babies in one pregnancy can turn out to have different fathers.
 - To each partner she can confess, say she is not sure, or name someone falsely. Belief depends on personality, friendship and whether the timing fits.
 - Lies come apart when the baby's occult type does not fit, when a partner asks for a test, or when someone who knows talks.
 - Royalty & Legacy already has secret children: at birth the other parent can be lied about, with secrets and scandals after. With that pack we connect to it, otherwise our own record is used. It seems to handle a single partner only, so babies with different fathers are handled one by one by us. To be tried first.
 
-**Hospital and pack connections (v1.4)**
+**Hospital and pack connections (v1.5)**
 - Checkups during pregnancy are a rabbit hole, without the hospital lot or Get to Work. She learns the number of babies, how well they are doing, whether they differ in age or father, and a hint of their occult type. Never weeks or percentages. Ultrasound scenes stay with Pandasama.
 - Learning of superfetation or several fathers brings its own mood by trait: delighted, proud, ashamed, panicked and so on.
 - After birth we connect to whatever is installed: fame and reputation, milestones, sentiments (long-term memories Sims have of each other, part of the base game), secrets and scandals. Reputation and scandal react only once someone knows the truth.
 - Each connection has its own switch and is skipped without its pack.
 
-**Check first**: whether the game's own discovery notice can be delayed (there is a `commodity_PregnancyDiscovery`); which of the game's socials notice a pregnancy; whether NPCs bypass our record; where to save it so a save still opens without the mod; and whether the belly can shrink in looks only. The band and ring start as inventory items; a visible look waits for v2.0. Where RPO overlaps, our part is off by default.
+**Check first**: whether the game's own discovery notice can be delayed (there is a `commodity_PregnancyDiscovery`); which of the game's socials notice a pregnancy; whether NPCs bypass our record; where to save it so a save still opens without the mod; and whether the belly can shrink in looks only. The band and ring start as inventory items; a visible look waits for v2.0.
 
-### Ghost pregnancies and rebirth (v1.5)
+### Ghost pregnancies and rebirth (v1.6)
 
 **Death and pregnancy**
 - Pregnancy no longer protects from death, up to labor. During labor she still cannot die, so that a birth never stops halfway.
@@ -482,7 +693,7 @@ Each phase must pass before the next one starts. Always test in a separate save.
     - Animations by occult type wait until we make our own with animation tools (v2.0). Looking over the belly from Get to Work (`a_alien_pregnancy_inspectStomach_x`) glows green, but it belongs to the game's own alien abduction pregnancies, so we leave it alone.
     - Others touch the belly through the game's own social. No new interactions.
     - Mild contractions: rubbing the back (`a_idle_pregnancy_rubBack_x`) and bending back (`a_react_uncomfortable_backBend_x`).
-    - Stronger ones: both hands on the belly, breathing hard or moaning (`a2o_baby_idle_labor_breatheHeavy_offLot_loop_x`, `moan`, `groan`), and doubling over at the strongest (`a_react_uncomfortable_high_slumpGrabBelly_x`).
+    - Stronger ones: both hands on the belly, breathing hard or moaning (`a2o_baby_idle_labor_breatheHeavy_offLot_loop_x`, `moan`, `groan`), and doubling over with both hands on her thighs at the strongest (our own `pang`; the game's `a_react_uncomfortable_high_slumpGrabBelly_seated_x` while she sits).
     - Relief: deep breaths (base game `a_react_confident_high_deepBreath_x`; Outdoor Retreat `a_react_deepBreaths_x`).
     - Not used: the pregnant portrait poses (they last a moment), the hungry belly rub (growling sound, and she points at her mouth), and the pregnant idle (morning sickness in the first trimester).
     - Not seen: larger bellies with multiples, the seated versions, and the faces up close.
@@ -490,20 +701,23 @@ Each phase must pass before the next one starts. Always test in a separate save.
 - Vampires and werewolves first, then aliens and fairies, then mermaids and spellcasters. Move on once a pair is fun.
 - Done when: a player can guess the baby's occult type from the pregnancy alone, without notifications.
 
-### Phase 6: Finding out, hiding, connections and ghosts (v1.2 to v1.5)
-- **v1.2**: dormant bloodlines, talking to the babies, the record of who knows what, finding out, an uncertain father, per-baby paternity test, confessing and lying, walkstyle toggle.
-- **v1.3**: hiding, exposure, telling in private and keeping secrets.
-- **v1.4**: hospital checkups, moods for unusual pregnancies, pack connections after birth. The panel only if still needed.
-- **v1.5**: ghost pregnancies, pleading and the drink of rebirth, three ways to slip past him, three birth traits.
+### Phase 6: Movement and animations (v1.2)
+- The nine animations, their sitting versions, the belly moving in her sleep, one animation for each occult type, dormant bloodlines, and how the babies lie and what that costs her.
+- Movement started as a separate mod, FetalMotion. It moves into Gravida: what the babies do, the belly sliders and the interactions. Its own contractions, percentages and pop-up messages do not; Gravida already has contractions, and moods are the only messages.
+- Done when: every animation looks right in game on small and large bellies, with and without the add-on, and arms never shake or sink in.
+
+### Phase 7: Finding out, hiding, connections and ghosts (v1.3 to v1.6)
+- **v1.3**: talking to the babies and the infant trait, what the babies like to eat, eight pregnancy symptoms, leaking milk, herbal remedies and Raised on Medicine, restless nights, her attitude and sentiments, the record of who knows what, finding out, an uncertain father, per-baby paternity test, confessing and lying, walkstyle toggle.
+- **v1.4**: symptoms of occult mothers, Android children, hiding, exposure, telling in private and keeping secrets.
+- **v1.5**: hospital checkups, moods for unusual pregnancies, pack connections after birth. The panel only if still needed.
+- **v1.6**: ghost pregnancies, pleading and the drink of rebirth, three ways to slip past him, three birth traits.
 - Done when: mothers with different personalities find out at different times and react differently, Sims who were not told really do not know, and lies sometimes work and sometimes fall apart.
 
-### Phase 7: Animations and models (v2.0)
+### Phase 8: Models (v2.0)
 - An optional package, built separately from the core.
-- First take one minimal animation all the way through authoring, packaging and in-game playback. Then decide how much to make.
 - Candidates, in order:
   1. Separate belly shapes for multiples, on top of the base shape
-  2. Fetal movement, belly holding and other actions missing from Pandasama and Pregnancy In Motion
-  3. Occult visuals, such as a glowing belly for a spellcaster fetus
+  2. Occult visuals, such as a glowing belly for a spellcaster fetus
 - Done, ahead of this phase: an optional file with a denser chest mesh for the beast form of female werewolves (`tools/morph/wolf_mesh.py`), 3,204 to 4,042 triangles. Made by a script, without Blender. It only helps bare skin seen up close, since clothes and distant models have meshes of their own. Checked in game.
 - No remakes of birth or stretching animations.
 
@@ -527,5 +741,5 @@ Each phase must pass before the next one starts. Always test in a separate save.
 - The game uses Python 3.7. Development uses a separate install that leaves the system versions alone.
 - The project lives outside the Mods folder and OneDrive. Only built files are copied into Mods for testing.
 - Age, probability and belly formulas are pure functions with no game imports, so they can be unit tested outside the game.
-- Animations and models need Blender and Sims 4 Studio, to be installed in phase 7.
-- Game source and other people's mods never go into the repo. Whether to use Git LFS for large assets such as `.blend` files is decided in phase 7.
+- Animations are written in Python (`tools/motion`), without Blender. Models may need Blender and Sims 4 Studio, to be installed in phase 8.
+- Game source and other people's mods never go into the repo. Whether to use Git LFS for large assets such as `.blend` files is decided in phase 8.

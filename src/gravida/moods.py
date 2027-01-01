@@ -11,13 +11,14 @@ from gravida.ids import fnv64, text_key
 TYPES = ('human', 'vampire', 'werewolf', 'mermaid', 'witch', 'alien', 'fairy')
 MOODS = tuple('{}_{}'.format(who, side) for who in TYPES for side in ('care', 'harm')) + (
     'near_loss', 'near_labor', 'overdue', 'tight', 'tight_strong',
+    'press_bladder', 'press_back', 'press_stomach', 'press_many',
     'vampire_need', 'vampire_gift', 'vampire_toll', 'werewolf_need', 'werewolf_gift',
     'alien_need', 'alien_gift', 'alien_toll',
     'fairy_need', 'fairy_gloom', 'fairy_gift', 'fairy_toll',
     'mermaid_need', 'mermaid_gift', 'mermaid_toll', 'witch_need',
     'ghost_gift', 'ghost_toll')
 # These fade by themselves.
-PASSING = ('grief', 'chest', 'hips', 'kicks', 'kicks_strong', 'kicks_weak', 'kicks_many',
+PASSING = ('grief', 'chest', 'hips', 'kicks', 'kicks_strong', 'kicks_weak', 'kicks_many', 'soothed', 'nudged', 'nudge_stuck',
            'werewolf_rage', 'fairy_overflow', 'witch_help', 'witch_burst',
            'mermaid_song', 'mermaid_shriek')  # the last two are for the people around her
 _reasons = {}  # (Sim id, mood): what it says it comes from
@@ -34,13 +35,13 @@ def _reason(name):
     return text
 
 
-def show(sim_info, reasons=None):
-    """Show exactly these moods, given as {name: where it comes from}.
+def show(sim_info, reasons=None, among=MOODS):
+    """Show exactly these moods, given as {name: where it comes from}, and leave alone what is not among them.
 
     The game does not save them, so none can stay behind.
     """
     reasons = reasons or {}
-    for name in MOODS:
+    for name in among:
         buff = mood_buff(name)
         if buff is None:
             continue
@@ -55,8 +56,9 @@ def show(sim_info, reasons=None):
         _reasons[key] = reason
 
 
-# Hearing one ends the other.
-OPPOSITES = {'mermaid_song': 'mermaid_shriek', 'mermaid_shriek': 'mermaid_song'}
+# One ends the other.
+OPPOSITES = {'mermaid_song': 'mermaid_shriek', 'mermaid_shriek': 'mermaid_song',
+             'nudged': 'nudge_stuck', 'nudge_stuck': 'nudged'}
 
 
 def feel(sim_info, name, reason=None):

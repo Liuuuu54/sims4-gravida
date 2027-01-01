@@ -281,7 +281,7 @@ def _swap(mixer, element, machine, state, output, _connection):
 
 
 def _gesture(feeling, output, _connection):
-    """Play what the mod would play for a feeling: movement, 1, 2, 3 or relief."""
+    """Play what the mod would play for a feeling: 1, 2, 3, relief or a gesture."""
     from gravida import gestures
     sim_info = _active_sim_info(_connection)
     sim = sim_info.get_sim_instance()
@@ -293,6 +293,115 @@ def _gesture(feeling, output, _connection):
         [(type(i).__name__, i.is_super, i.visible) for i in sim.queue]))
     lines.append('{} played {}'.format(feeling, gestures._play(sim_info, feeling)))
     return _log(lines, output)
+
+
+def _gait(output, _connection):
+    """Which walks she is asked to use, and whether the game knows ours."""
+    import routing
+    from gravida import gait
+    from gravida.ids import fnv32
+    sim = _active_sim_info(_connection).get_sim_instance()
+    key = sim.routing_component._get_walkstyle_key()
+    lines = ['{} known {}'.format(name, routing.has_walkstyle_info(fnv32(name), *key))
+             for name in ['WalkPregnant'] + [name for _, name in gait.WALKS]]
+    lines += ['asked for {} priority {}'.format(request.walkstyle, request.priority)
+              for request in sim.routing_component._walkstyle_requests]
+    lines.append('walks {}'.format(sim.routing_component.get_walkstyle()))
+    from gravida.pregnancy import get_ledger
+    ledger = get_ledger(sim.sim_info)
+    if ledger is not None:
+        lines.append('hurries {} ran {:.1f} m'.format(ledger.hurries, ledger.ran))
+    return _log(lines, output)
+
+
+_ways = []
+
+
+def _tracks():
+    """Dry, fairly level lines of 20 to 40 m that a Sim can go along, the most level first."""
+    import routing
+    centre = services.active_lot().position
+    surface = SurfaceIdentifier(services.current_zone_id(), 0, SurfaceType.SURFACETYPE_WORLD)
+
+    def place(x, z):
+        return sims4.math.Vector3(x, terrain.get_terrain_height(x, z, surface), z)
+    found = []
+    for dz in range(-100, 101, 5):
+        for dx in range(-100, 71, 6):
+            points = [place(centre.x + dx + step, centre.z + dz) for step in range(0, 31, 3)]
+            if any(terrain.get_water_depth(p.x, p.z, 0) > 0 for p in points):
+                continue
+            if not all(routing.test_point_placement_in_navmesh(surface, p) for p in points):
+                continue
+            slope = max(abs(a.y - b.y) for a, b in zip(points, points[1:]))
+            found.append((slope, len(found), points[0], points[-1], surface))
+    return sorted(found, key=lambda each: each[:2])
+
+
+def _go(name, hurry, lane, track, place, output, _connection):
+    """Send a Sim along a dry straight line. hurry: 0 walk, 1 hurry, -1 leave as is."""
+    from gravida import gait
+    from interactions.context import InteractionContext
+    from interactions.priority import Priority
+    from objects.terrain import TerrainPoint
+    from routing.walkstyle.walkstyle_behavior import WalksStyleBehavior
+    from server.pick_info import PickInfo, PickType
+    if not _ways:
+        original = WalksStyleBehavior.apply_walkstyle_to_path
+
+        def noted(self, actor, path, time_offset=None):
+            result = original(self, actor, path, time_offset=time_offset)
+            if actor.is_sim:
+                _ways.append((actor, path, time_offset))
+                del _ways[1:-40]
+            return result
+        WalksStyleBehavior.apply_walkstyle_to_path = noted
+        _ways.append(None)
+    info = _named(name)
+    sim = info.get_sim_instance()
+    if hurry >= 0:
+        gait.set_hurry(info, bool(hurry))
+    slope, _, start, end, surface = _tracks()[track]
+    if place:
+        sim.reset(ResetReason.RESET_EXPECTED, None, 'gravida go')
+        spot = sims4.math.Vector3(start.x, start.y, start.z + lane)
+        sim.location = sims4.math.Location(sims4.math.Transform(
+            spot, sims4.math.angle_to_yaw_quaternion(math.pi / 2)), surface)
+        return _log(['{} at {}, slope {:.2f}'.format(name, spot, slope)], output)
+    goal = start if abs(sim.position.x - end.x) < 8 else end
+    goal = sims4.math.Vector3(goal.x, goal.y, goal.z + lane)
+    pick = PickInfo(pick_type=PickType.PICK_TERRAIN, location=goal, routing_surface=surface)
+    context = InteractionContext(sim, InteractionContext.SOURCE_PIE_MENU, Priority.High, pick=pick)
+    affordance = services.get_instance_manager(sims4.resources.Types.INTERACTION).get(14410)
+    target = TerrainPoint.create_for_position_and_orientation(goal, surface)
+    result = sim.push_super_affordance(affordance, target, context)
+    return _log(['{} goes to {}: {}'.format(name, goal, bool(result))], output)
+
+
+def _show_ways(output, _connection):
+    """How the last ways were covered."""
+    import routing
+    from gravida.ids import fnv32
+    names = {fnv32(n): n for n in ('Walk', 'Run', 'Jog', 'WalkPregnant', 'WalkGravida3', 'WalkWerewolf',
+                                   'RunWerewolf', 'RunWerewolfAbility', 'RunVampire', 'HoverFairy',
+                                   'FlyFairy', 'HoverFairyPregnant')}
+    lines = []
+    for actor, path, offset in _ways[1:]:
+        try:
+            nodes, metres = list(path.nodes), {}
+            for one, other in zip(nodes, nodes[1:]):
+                gap = (sims4.math.Vector3(*one.position)
+                       - sims4.math.Vector3(*other.position)).magnitude_2d()
+                walk = names.get(int(one.walkstyle), str(one.walkstyle))
+                metres[walk] = metres.get(walk, 0) + gap
+            ledger = getattr(actor.sim_info.pregnancy_tracker, 'gravida_ledger', None)
+            lines.append('{} offset {} {} in {:.2f} s, ran {}'.format(
+                actor.sim_info.first_name, offset,
+                {k: round(v, 1) for k, v in metres.items()}, nodes[-1].time - nodes[0].time,
+                None if ledger is None else round(ledger.ran, 1)))
+        except Exception as error:
+            lines.append(repr(error))
+    return _log(lines or ['none'], output)
 
 
 def _kin(output, _connection):
@@ -1242,6 +1351,22 @@ def _scan(output, _connection):
 _LIVE = sims4.commands.CommandType.Live
 
 
+@sims4.commands.Command('gravida.gait', command_type=_LIVE)
+def gravida_gait(_connection=None):
+    return _run('gravida.gait', _gait, _connection)
+
+
+@sims4.commands.Command('gravida.go', command_type=_LIVE)
+def gravida_go(name: str = '', hurry: int = -1, lane: float = 0.0, track: int = 0,
+               place: bool = False, _connection=None):
+    return _run('gravida.go', _go, _connection, name, hurry, lane, track, place)
+
+
+@sims4.commands.Command('gravida.ways', command_type=_LIVE)
+def gravida_ways(_connection=None):
+    return _run('gravida.ways', _show_ways, _connection)
+
+
 @sims4.commands.Command('gravida.belly', command_type=_LIVE)
 def gravida_belly(value: float = 1.0, _connection=None):
     return _run('gravida.belly', _belly, _connection, value)
@@ -1299,7 +1424,7 @@ def gravida_swap(mixer: int = 0, element: int = 0, machine: int = 0,
 
 
 @sims4.commands.Command('gravida.gesture', command_type=_LIVE)
-def gravida_gesture(feeling: str = 'movement', _connection=None):
+def gravida_gesture(feeling: str = 'kick_ml', _connection=None):
     return _run('gravida.gesture', _gesture, _connection, feeling)
 
 

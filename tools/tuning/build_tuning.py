@@ -1,7 +1,7 @@
 """Build Gravida_Tuning.package: birth traits, moods, gestures and their texts.
 
 Trait and mood data for the game's interface, and the state machines that play
-its animations, are patched from the player's own game, so
+the animations, are patched from the player's own game, so
 the repository contains none of it.
 """
 import argparse
@@ -13,15 +13,19 @@ import sys
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, '..', 'morph'), os.path.join(HERE, '..', '..', 'src')]
+sys.path[:0] = [os.path.join(HERE, '..', 'motion'), os.path.join(HERE, '..', 'morph'),
+                os.path.join(HERE, '..', '..', 'src')]
 
+import clips  # noqa: E402
+import overlay  # noqa: E402
 from formats import find_resource, package_entries, read_entry  # noqa: E402
 from gravida.bloodlines import OURS  # noqa: E402
-from gravida.gesture_data import GESTURES  # noqa: E402
+from gravida.gesture_data import GESTURES, PACES, TOUCHES  # noqa: E402
 from gravida.ids import fnv32, fnv64, text_key  # noqa: E402
 from texts import TEXTS  # noqa: E402
 from writer import write_package  # noqa: E402
 
+CATEGORY, CATEGORY_GROUP = 0x03E9D964, 0x00E9D967
 TRAIT, BUFF = 0xCB5FDDC7, 0x6017E896
 SIMDATA, STRINGS = 0x545AC67A, 0x220557DA
 TRAIT_GROUP, BUFF_GROUP = 0x005FDD0C, 0x0017E8F6
@@ -64,6 +68,13 @@ MOODS = {
     'kicks_strong': (HAPPY, 2, PREGNANT, KICK_MINUTES),
     'kicks_weak': (TENSE, 1, WORRIED, KICK_MINUTES),
     'kicks_many': (HAPPY, 2, PREGNANT, KICK_MINUTES),
+    'soothed': (HAPPY, 1, PREGNANT, KICK_MINUTES),
+    'nudged': (HAPPY, 1, PREGNANT, KICK_MINUTES),
+    'nudge_stuck': (UNCOMFORTABLE, 1, PREGNANT, KICK_MINUTES),
+    'press_bladder': (UNCOMFORTABLE, 1, PREGNANT, None),
+    'press_back': (UNCOMFORTABLE, 1, PREGNANT, None),
+    'press_stomach': (UNCOMFORTABLE, 1, PREGNANT, None),
+    'press_many': (UNCOMFORTABLE, 1, PREGNANT, None),
 }
 # Good and bad icon of each type; all of them come with the base game.
 TYPES = {
@@ -120,6 +131,13 @@ MOOD_NAME_HASH, MOOD_STINGS, MOOD_TEXTS, MOOD_ICON, MOOD_TYPE, MOOD_NAME = (
 ANIMATION, MIXER, MACHINE = 0xEE17C6AD, 0xE882D22F, 0x02D5DF13
 MACHINE_MODEL, MACHINE_STATE = 0x12F81515DDB1438A, 'PregnancyBuff'
 PREGNANT_THOUGHT = 26634  # the balloon over the head
+
+# The menu for her belly. She has one of these buffs from the second trimester on.
+SHOWING = (12562, 97310, 12563, 97311)
+EXPECTING = (12561, 97309) + SHOWING  # and in the first; same as TRIMESTERS in gait.py
+RELAXING = 15518  # the posture half lying on a bed
+HURRYING = fnv64('Gravida_Buff_Hurrying')  # hidden; she has it while she may run
+CATEGORY_MODEL, CATEGORY_MODEL_NAME = 0x36C4F, b'pieMenuCategories_MarketStalls_OrderDrink'
 
 
 def trait_xml(name, ages, icon, has_buff):
@@ -224,8 +242,18 @@ def find_machine(game):
     raise SystemExit("The game's pregnant idle animations were not found.")
 
 
-def machine(model, clip, seated):
-    """The model with every clip replaced. Texts are found by their distance."""
+def _pooled(model, at):
+    """The one place that uses a text."""
+    users = [i for i in range(0, at, 4) if struct.unpack_from('<I', model, i)[0] == at - i]
+    if len(users) != 1:
+        raise ValueError('the model state machine has changed')
+    return users[0]
+
+
+def machine(model, clip, seated, lying=False):
+    """The model with every clip replaced. Texts are found by their distance.
+
+    lying: for a Sim who relaxes on a bed, not for one who sits."""
     data, places = bytearray(model), {}
     for name in sorted({clip, seated or clip}):
         places[name] = len(data)
@@ -235,16 +263,21 @@ def machine(model, clip, seated):
     if not found:
         raise ValueError('the model state machine has changed')
     for match in found:
-        at = match.start()
-        users = [i for i in range(0, at, 4) if struct.unpack_from('<I', model, i)[0] == at - i]
-        if len(users) != 1:
-            raise ValueError('the model state machine has changed')
+        user = _pooled(model, match.start())
         target = places[seated or clip] if b'_seated_' in match.group(1) else places[clip]
-        struct.pack_into('<I', data, users[0], target - users[0])
+        struct.pack_into('<I', data, user, target - user)
+    # The game remembers by the machine's name which postures it is for, so this one needs its own.
+    # The posture brings the bed along under a name that the machine has to know.
+    swaps = ((b'Pregnancy_Buff', b'Gravida_Lying'), (b'sitTemplate', b'bedIKRef'), (b'sit', b'bed_Relax'),
+             (b'sit--FullBody', b'bed_Relax--FullBody'), (b'sit--UpperBody', b'bed_Relax--UpperBody'))  # in order: bed, stand
+    for old, new in swaps if lying else ():
+        user = _pooled(model, model.index(b'\0' + old + b'\0') + 1)
+        struct.pack_into('<I', data, user, len(data) - user)
+        data += new + b'\0' + bytes(-len(new + b'\0') % 4)
     return bytes(data)
 
 
-def animation_xml(name, balloon):
+def animation_xml(name, balloon, state=MACHINE_STATE):
     thought = '' if not balloon else """
   <U n="_overrides"><V n="balloons" t="enabled"><L n="enabled"><U>
     <L n="balloon_choices"><U><V n="item" t="balloon_category">
@@ -257,7 +290,7 @@ def animation_xml(name, balloon):
   <L n="begin_states"><T>{state}</T></L>
   <L n="end_states"><T>exit</T></L>
 </I>""".format(name=name, id=fnv64('Gravida_Animation_' + name), thought=thought, kind=MACHINE,
-               machine=fnv64('Gravida_Machine_' + name), state=MACHINE_STATE)
+               machine=fnv64('Gravida_Machine_' + name), state=state)
 
 
 def mixer_xml(name):
@@ -273,6 +306,99 @@ def mixer_xml(name):
   <T n="visible">False</T>
 </I>""".format(name=name, id=fnv64('Gravida_Gesture_' + name),
                animation=fnv64('Gravida_Animation_' + name))
+
+
+def category_xml():
+    return """<?xml version="1.0" encoding="utf-8"?>
+<I c="PieMenuCategory" i="pie_menu_category" m="interactions.pie_menu_category" n="Gravida_Category_belly" s="{}">
+  <T n="_collapsible">False</T>
+  <T n="_display_name">{:#x}</T>
+  <T n="_display_priority">8</T>
+  <T n="_icon">2f7d0004:00000000:{:016x}</T>
+</I>""".format(fnv64('Gravida_Category_belly'), text_key('belly'), PREGNANT)
+
+
+def category_simdata(model):
+    end = 0x20 + struct.unpack_from('<I', model, 0x20)[0]
+    if (model[end:], struct.unpack_from('<I', model, 0x24)[0]) != (
+            CATEGORY_MODEL_NAME + b'\0', fnv32(CATEGORY_MODEL_NAME.decode())):
+        raise ValueError('the model category has changed')
+    data = bytearray(model[:end] + b'Gravida_Category_belly\0')
+    struct.pack_into('<I', data, 0x24, fnv32('Gravida_Category_belly'))
+    struct.pack_into('<IIi', data, 0x40, 0, text_key('belly'), 8)  # folds away, name, order
+    struct.pack_into('<QII', data, 0x50, PREGNANT, 0x00B2D882, 0)
+    return bytes(data)
+
+
+def touch_xml(name, gesture, lying=False):
+    """Something she does with her own belly. On a bed it is another one, so that she stays there."""
+    return """<?xml version="1.0" encoding="utf-8"?>
+<I c="SuperInteraction" i="interaction" m="interactions.base.super_interaction" n="Gravida_Touch_{name}" s="{id}">
+  <V n="_icon" t="resource_key"><U n="resource_key">
+    <T n="key">2f7d0004:00000000:{icon:016x}</T></U></V>
+  <V n="_saveable" t="enabled" />
+  <T n="allow_autonomous">False</T>
+  <T n="attention_cost">0.5</T>
+  <V n="basic_content" t="one_shot"><U n="one_shot">
+    <U n="animation_ref"><T n="factory">{animation}</T></U></U></V>
+  <T n="category">{category}</T>
+  <T n="display_name">{title:#x}</T>
+  <L n="interaction_category_tags"><E>Interaction_Super</E><E>Interaction_All</E></L>
+  <E n="target_type">ACTOR</E>
+  <L n="test_globals">
+    <V t="sim_info"><U n="sim_info">
+      <V n="ages" t="specified"><L n="specified">
+        <E>YOUNGADULT</E><E>ADULT</E><E>ELDER</E></L></V>
+      <V n="species" t="specified"><U n="specified"><L n="species"><E /></L></U></V>
+      <E n="who">Actor</E></U></V>
+    <V t="buff"><U n="buff">
+      <V n="whitelist" t="enabled"><L n="enabled">{buffs}</L></V>
+      <E n="subject">Actor</E></U></V>
+    <V t="posture"><U n="posture"><L n="{postures}"><T>{bed}</T></L></U></V>
+  </L>
+</I>""".format(name=name + '_lying' * lying, id=fnv64('Gravida_Touch_' + name + '_lying' * lying), icon=PREGNANT,
+               animation=fnv64('Gravida_Animation_' + gesture + '_lying' * lying),
+               postures='required_postures' if lying else 'prohibited_postures', bed=RELAXING,
+               category=fnv64('Gravida_Category_belly'), title=text_key('touch_' + name),
+               buffs=''.join('<T>{}</T>'.format(buff) for buff in SHOWING))
+
+
+def pace_xml(name, hurries):
+    """Let her run, or have her walk again. She does nothing for it, so it takes no time."""
+    buffs = ''.join('<T>{}</T>'.format(buff) for buff in EXPECTING)
+    if hurries:
+        now = '<L n="blacklist"><T>{}</T></L>'.format(HURRYING)
+    else:
+        now = '<V n="whitelist" t="enabled"><L n="enabled"><T>{}</T></L></V>'.format(HURRYING)
+    return """<?xml version="1.0" encoding="utf-8"?>
+<I c="ImmediateSuperInteraction" i="interaction" m="interactions.base.immediate_interaction" n="Gravida_Touch_{name}" s="{id}">
+  <V n="_icon" t="resource_key"><U n="resource_key">
+    <T n="key">2f7d0004:00000000:{icon:016x}</T></U></V>
+  <T n="allow_autonomous">False</T>
+  <T n="category">{category}</T>
+  <T n="display_name">{title:#x}</T>
+  <E n="target_type">ACTOR</E>
+  <L n="test_globals">
+    <V t="sim_info"><U n="sim_info">
+      <V n="ages" t="specified"><L n="specified">
+        <E>YOUNGADULT</E><E>ADULT</E><E>ELDER</E></L></V>
+      <V n="species" t="specified"><U n="specified"><L n="species"><E /></L></U></V>
+      <E n="who">Actor</E></U></V>
+    <V t="buff"><U n="buff">
+      <V n="whitelist" t="enabled"><L n="enabled">{buffs}</L></V>
+      <E n="subject">Actor</E></U></V>
+    <V t="buff"><U n="buff">
+      {now}
+      <E n="subject">Actor</E></U></V>
+  </L>
+</I>""".format(name=name, id=fnv64('Gravida_Touch_' + name), icon=PREGNANT, buffs=buffs, now=now,
+               category=fnv64('Gravida_Category_belly'), title=text_key('touch_' + name))
+
+
+HURRYING_XML = """<?xml version="1.0" encoding="utf-8"?>
+<I c="Buff" i="buff" m="buffs.buff" n="Gravida_Buff_Hurrying" s="{}">
+  <T n="visible">False</T>
+</I>""".format(HURRYING)
 
 
 def string_table(column):
@@ -300,11 +426,29 @@ def build(game):
         resources[BUFF, 0, key] = mood_xml(name, mood, weight, icon, minutes).encode()
         resources[SIMDATA, BUFF_GROUP, key] = mood_simdata(model, name, mood, weight, icon)
     model = find_machine(game)
+    resources.update(clips.build(game))
     for name, (clip, seated, _pack) in GESTURES.items():
-        resources[MACHINE, 0, fnv64('Gravida_Machine_' + name)] = machine(model, clip, seated)
+        resources[MACHINE, 0, fnv64('Gravida_Machine_' + name)] = machine(model, clip, seated, name.endswith('_lying'))
         resources[ANIMATION, 0, fnv64('Gravida_Animation_' + name)] = animation_xml(
-            name, name.startswith('rub')).encode()
+            name, name.startswith('hug')).encode()
         resources[MIXER, 0, fnv64('Gravida_Gesture_' + name)] = mixer_xml(name).encode()
+    found, machines = overlay.build(game)
+    resources.update(found)
+    for name, data in machines.items():
+        resources[MACHINE, 0, fnv64('Gravida_Machine_' + name)] = data
+        resources[ANIMATION, 0, fnv64('Gravida_Animation_' + name)] = animation_xml(
+            name, False, overlay.STATE).encode()
+    key = fnv64('Gravida_Category_belly')
+    resources[CATEGORY, 0, key] = category_xml().encode()
+    resources[SIMDATA, CATEGORY_GROUP, key] = category_simdata(
+        find_resource(game, SIMDATA, CATEGORY_MODEL)[0])
+    for name, gesture in TOUCHES.items():
+        for lying in (False, True):
+            key = fnv64('Gravida_Touch_' + name + '_lying' * lying)
+            resources[MIXER, 0, key] = touch_xml(name, gesture, lying).encode()
+    for name, hurries in PACES.items():
+        resources[MIXER, 0, fnv64('Gravida_Touch_' + name)] = pace_xml(name, hurries).encode()
+    resources[BUFF, 0, HURRYING] = HURRYING_XML.encode()
     table = fnv64('Gravida_Texts') & (1 << 56) - 1
     for locale in LOCALES:
         resources[STRINGS, 0x80000000, locale << 56 | table] = string_table(locale in CHINESE)

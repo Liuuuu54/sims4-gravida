@@ -1,0 +1,105 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gravida motion preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;background:#23272e;color:#e8eaed;font:15px system-ui,sans-serif}
+#view{flex:1;min-height:0;position:relative}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}
+#note{position:absolute;left:14px;top:10px;color:#b9bfc8;pointer-events:none}#deep{font-variant-numeric:tabular-nums}
+#bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 14px;background:#2d323b}
+label{display:flex;gap:8px;align-items:center}select,button{font:inherit;color:inherit;background:#3b424d;border:1px solid #59616e;border-radius:6px;padding:6px 10px}
+button{min-width:76px;cursor:pointer}:focus-visible{outline:2px solid #8ab4f8}#time{flex:1 1 220px}input{accent-color:#8ab4f8}
+</style></head><body>
+<div id="view"><canvas id="c"></canvas><div id="note"><div data-t="help"></div><div id="deep"></div></div></div>
+<div id="bar"><button id="go"></button><input id="time" type="range" min="0" step="1" value="0"><span id="clock"></span>
+<label><span data-t="belly_moves"></span><select id="stir"></select></label><label><span data-t="baby"></span><select id="baby"></select></label><label><span data-t="motion"></span><select id="play"></select></label><label><span data-t="clothes"></span><select id="wear"></select></label>
+<label><span data-t="belly"></span><select id="size"></select></label>
+<label><span data-t="hold"></span><select id="hold"><option value="now" data-t="now"></option><option value="old" data-t="old"></option></select></label>
+<label><span data-t="speed"></span><select id="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option></select></label>
+<button id="front" data-t="front"></button><button id="side" data-t="side"></button><button id="back" data-t="back"></button></div>
+<script type="module">
+const D=await new Response(new Blob([Uint8Array.from(atob('/*DATA*/'),x=>x.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate'))).json();
+const zh=navigator.language.startsWith('zh'),T=zh?{help:'拖曳旋轉，滾輪縮放。紅色：陷進衣服超過 1 公分',motion:'媽媽',clothes:'衣服',belly:'肚子',speed:'速度',front:'正面',side:'側面',back:'背面',go:'播放',stop:'暫停',deep:'最深',mm:'公釐',sizes:['早期','中期','後期','臨產','雙胞胎後期','雙胞胎臨產','三胞胎後期','三胞胎臨產','雙胞胎臨產（養得小）','雙胞胎臨產（養得大）','三胞胎臨產（養得小）','三胞胎臨產（養得大）','單胎臨產（養得小）','單胎臨產（養得大）','單胎（縮小前）','雙胞胎（縮小前）','三胞胎（縮小前）','原版孕肚'],rows:['單胎四期','多胞胎','臨產，養得小與大','原版、單胎、雙胞胎、三胞胎','縮小前後'],hold:'彎腰時',now:'修正後',old:'修正前',nausea:'反胃（遊戲原本）',vomit:'嘔吐（遊戲原本）',back_rub:'揉背（遊戲原本）',nausea_seated:'坐著反胃（遊戲原本）',relax_in_bed:'半躺放鬆（遊戲原本）',nap:'側躺午睡（遊戲原本）',side:'並排比較',one:'單獨看',from:'由左到右：',
+baby:'胎兒',babies:['養得小（動得少、力道小）','普通','養得大（力道大）','縮小前的幅度'],none:'不動',random:'隨機，單胎',random_many:'隨機，多胞胎（更密）',busy:'連續一輪（照影片）',poke:'頂一下',press:'頂住不放',limbs_l:'小手小腳滑動（左）',limbs_r:'小手小腳滑動（右）',turn_lr:'翻身（左到右）',turn_rl:'翻身（右到左）',relay_lr:'兩處接力（左上到右下）',relay_rl:'兩處接力（右上到左下）',hiccups:'打嗝',fight:'雙胞胎打架',fight_many:'三胞胎以上打架',belly_moves:'胎動',spots:{UL:'左上',ML:'左',LL:'左下',UR:'右上',MR:'右',LR:'右下',MC:'中間'},groups:['媽媽的反應','遊戲原本的動作'],stand:'站著（沒反應）',startle:'嚇一跳低頭看',touch_l:'單手摸（左）',touch_r:'單手摸（右）',hug:'雙手抱住',eat:'坐著吃飯（遊戲原本）',yoga_tree:'瑜珈樹式（遊戲原本）',soothe:'安撫',nudge:'輕推換位',contraction:'假宮縮',pang:'陣痛，撐著大腿',drain:'吸血鬼寶寶：被吸走力氣',barrage:'狼人寶寶：連續猛踢',waves:'人魚寶寶：波浪',spark:'魔法師寶寶：靜電',flutter:'仙子寶寶：翅膀拍動',hush:'外星人寶寶：傾聽',walk:'走路（遊戲原本）',walk_bounce:'走路（加回彈）',run_2:'跑步（中期，單手托肚）',run_3:'跑步（後期，雙手托肚）'}
+:{help:'Drag to turn, scroll to zoom. Red: more than 1 cm inside the clothes',motion:'Mother',clothes:'Clothes',belly:'Belly',speed:'Speed',front:'Front',side:'Side',back:'Back',go:'Play',stop:'Pause',deep:'Deepest',mm:'mm',sizes:['early','middle','late','just before birth','twins, late','twins, just before birth','triplets, late','triplets, just before birth','small twins, just before birth','big twins, just before birth','small triplets, just before birth','big triplets, just before birth','small baby, just before birth','big baby, just before birth','one baby, full size','twins, full size','triplets, full size','the game\'s own belly'],rows:['One baby, four stages','Twins and triplets','Just before birth, small and big','The game\'s own, one, two, three babies','Full size and as it is now'],hold:'When she bends',now:'after the fix',old:'before',nausea:'Nausea, from the game',vomit:'Vomiting, from the game',back_rub:'Back rub, from the game',nausea_seated:'Nausea while seated, from the game',relax_in_bed:'Relaxing in bed, from the game',nap:'Nap, from the game',side:'Side by side',one:'One at a time',from:'From left to right: ',
+baby:'Baby',babies:['small: seldom and softly','ordinary','big: strongly','as it was before'],none:'Quiet',random:'Random, one baby',random_many:'Random, several babies',busy:'One round of everything',poke:'Poke',press:'Push and stay',limbs_l:'Hand and foot, left',limbs_r:'Hand and foot, right',turn_lr:'Turn over, left to right',turn_rl:'Turn over, right to left',relay_lr:'Stretch, upper left to lower right',relay_rl:'Stretch, upper right to lower left',hiccups:'Hiccups',fight:'Two fight',fight_many:'Many fight',belly_moves:'Babies',spots:{UL:'upper left',ML:'left',LL:'lower left',UR:'upper right',MR:'right',LR:'lower right',MC:'middle'},groups:['What she does','Motions of the game'],stand:'Standing, no reaction',startle:'Startled, looks down',touch_l:'One hand, left',touch_r:'One hand, right',hug:'Both arms around it',eat:'Eating, from the game',yoga_tree:'Yoga, from the game',soothe:'Soothe',nudge:'Nudge',contraction:'Practice contraction',pang:'Labor pain, hands on thighs',drain:'Vampire baby: drained',barrage:'Werewolf baby: many kicks',waves:'Mermaid baby: waves',spark:'Spellcaster baby: a shock',flutter:'Fairy baby: wings',hush:'Alien baby: listening',walk:'Walk, as in the game',walk_bounce:'Walk, with bounce',run_2:'Run, second trimester',run_3:'Run, third trimester'};
+const $=i=>document.getElementById(i);document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T[e.dataset.t]);
+const read=(s,K)=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new K(u.buffer)};
+const P=D.pieces.map(p=>{const o={v:read(p.points,Float32Array),g:p.growth.map(s=>read(s,Float32Array)),f:read(p.faces,Uint16Array),old:{b:read(p.before.bones,Uint8Array),w:read(p.before.share,Float32Array)},now:{b:read(p.now.bones,Uint8Array),w:read(p.now.share,Float32Array)},k:read(p.part,Uint8Array),a:read(p.along,Float32Array),low:p.low};
+ o.n=o.v.length/3;o.p=new Float32Array(o.v.length);o.nn=new Float32Array(o.v.length);o.c=new Float32Array(o.v.length);
+ // Points on a seam share a place; let them share their normal too.
+ const m=new Map();o.same=new Uint32Array(o.n);for(let i=0;i<o.n;i++){const s=[0,1,2].map(j=>o.v[3*i+j].toFixed(4)).join();if(!m.has(s))m.set(s,i);o.same[i]=m.get(s)}return o});
+const plainly=n=>n.replace(/_(seated|lying)$/,'');
+const name=n=>{if(plainly(n)!==n&&!T[n])return name(plainly(n))+(n.endsWith('g')?(zh?'（半躺）':', lying'):(zh?'（坐著）':', sitting'));const k=n.split('_');return T[n]||(T[k[0]]?T[k[0]]+(zh?'：':', ')+T.spots[k[1].toUpperCase()]:n)};
+const own=D.plays.findIndex(p=>p.name==='eat'),kinds=T.groups.map(t=>{const k=document.createElement('optgroup');k.label=t;$('play').append(k);return k});
+D.plays.forEach((p,i)=>kinds[+(i>=own)].append(new Option(name(p.name),i)));['none','random','random_many'].forEach(n=>$('stir').add(new Option(T[n],n)));D.stirs.forEach(s=>{s.data=read(s.frames,Float32Array);s.count=s.data.length/30;$('stir').add(new Option(name(s.name),s.name))});$('stir').value='busy';T.babies.forEach((n,i)=>$('baby').add(new Option(n,i)));$('baby').value=1;
+const FAR=[...D.shares,1],PAUSE=[2,1,1,1];
+// What the babies do runs on a clock of its own: a list of stirs with pauses, over and over.
+let list=[],round=1,clock=0;
+// Occult babies move together with their mother: both have the same name.
+const own_stir=n=>D.plays.some(p=>p.name===n);
+function plan(){const v=$('stir').value,many=v==='random_many';list=[];let at=0,r=7;const dice=()=>(r=r*16807%2147483647)/2147483647;const pool=D.stirs.filter(s=>s.name!=='busy'&&!own_stir(s.name)&&(many||!s.name.startsWith('fight')));
+ const kinds=[...new Set(pool.map(s=>s.name.split('_')[0]))];
+ if(v.startsWith('random'))for(let i=0;i<40;i++){const k=kinds[dice()*kinds.length|0],c=pool.filter(s=>s.name.split('_')[0]===k),s=c[dice()*c.length|0];list.push([at,s]);at+=s.count+30*(many?.1+dice():(.8+3*dice())*PAUSE[+$('baby').value])}
+ else if(v!=='none'){const s=D.stirs.find(s=>s.name===v);list.push([0,s]);at=s.count+20}
+ round=at||1;clock=0}
+const pushed=new Float32Array(30);
+function stir(){pushed.fill(0);const t=((clock%round)+round)%round,hit=list.find(([a,s])=>t>=a&&t<a+s.count-1);if(!hit)return;const f=t-hit[0],i=Math.floor(f),u=f-i,d=hit[1].data;for(let k=0;k<30;k++)pushed[k]=(d[30*i+k]*(1-u)+d[30*i+30+k]*u)*FAR[+$('baby').value]}
+const give=new Float32Array(6);
+// A push goes along with her hips, and a palm that lies on the belly gives way.
+function press(sz){give.fill(0);if(D.sizes[sz]&&D.sizes[sz][0]<.33)return;const turned=(b,k)=>[0,1,2].map(r=>M[12*b+4*r]*pushed[k]+M[12*b+4*r+1]*pushed[k+1]+M[12*b+4*r+2]*pushed[k+2]);
+ D.belly.forEach((b,i)=>turned(b,3*i).forEach((x,r)=>M[12*b+4*r+3]+=x));const f=Math.min(Math.round(now),play.count-1);for(const s of[0,1])turned(D.belly[4],24+3*s).forEach((x,r)=>give[3*s+r]=x*play.on[2*f+s])}
+const groups={};D.outfits.forEach((o,i)=>{const k=o.group[+zh];if(!groups[k]){groups[k]=document.createElement('optgroup');groups[k].label=k;$('wear').append(groups[k])}groups[k].append(new Option(o.name[+zh],i))});// Whole rows come after the single sizes: 18 to 22.
+const ROWS=[[0,1,2,3],[4,5,6,7],[12,13,8,9,10,11],[17,3,5,7],[14,3,15,5,16,7]],N=D.sizes.length;for(const[title,names,first]of[[T.side,T.rows,N],[T.one,T.sizes,0]]){const k=document.createElement('optgroup');k.label=title;names.forEach((s,i)=>k.append(new Option(s,first+i)));$('size').append(k)}$('size').value=3;$('wear').value=Math.max(0,D.outfits.findIndex(o=>o.name[0]==='One-piece swimsuit'));
+let play,now=0,going=!matchMedia('(prefers-reduced-motion: reduce)').matches,yaw=0.4,pitch=0.08,far=1.9,last=0,drawn=-1;
+const g=$('c').getContext('webgl',{antialias:true});if(!g)$('deep').textContent='WebGL?';
+const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw g.getShaderInfoLog(x);return x};
+const pr=g.createProgram();g.attachShader(pr,sh(g.VERTEX_SHADER,`attribute vec3 p,n,c;uniform mat4 m;uniform mat3 r;varying vec3 k,l;void main(){k=c;l=r*n;gl_Position=m*vec4(p,1.);}`));
+g.attachShader(pr,sh(g.FRAGMENT_SHADER,`precision mediump float;varying vec3 k,l;void main(){vec3 n=normalize(l);if(!gl_FrontFacing)n=-n;float d=.38+.55*max(dot(n,normalize(vec3(.35,.6,.8))),0.)+.12*max(-n.x,0.);float s=pow(max(dot(n,normalize(vec3(.25,.45,1.))),0.),26.)*.22;gl_FragColor=vec4(k*d+s,1.);}`));
+g.linkProgram(pr);g.useProgram(pr);const A=['p','n','c'].map(n=>g.getAttribLocation(pr,n)),B=A.map(()=>g.createBuffer()),I=g.createBuffer(),um=g.getUniformLocation(pr,'m'),ur=g.getUniformLocation(pr,'r');A.forEach(a=>g.enableVertexAttribArray(a));g.enable(g.DEPTH_TEST);
+const ball={v:[],f:[]};{const a=16,b=12;for(let i=0;i<=b;i++)for(let j=0;j<=a;j++){const t=Math.PI*i/b,u=2*Math.PI*j/a;ball.v.push([Math.sin(t)*Math.sin(u),Math.cos(t),Math.sin(t)*Math.cos(u)])}for(let i=0;i<b;i++)for(let j=0;j<a;j++){const q=i*(a+1)+j;ball.f.push(q,q+a+1,q+1,q+1,q+a+1,q+a+2)}}
+const M=new Float32Array(12*D.bones);
+function bones(f,sz){const S=D.bones*7,base=sz*play.count*S,i=Math.floor(f),t=f-i,j=play.loop?(i+1)%play.count:Math.min(i+1,play.count-1),F=play.data;
+ for(let b=0;b<D.bones;b++){const x=base+i*S+7*b,y=base+j*S+7*b,q=[];let s=0;for(let k=3;k<7;k++)s+=F[x+k]*F[y+k];s=s<0?-1:1;let L=0;
+  for(let k=0;k<7;k++){q[k]=F[x+k]*(1-t)+(k>2?s:1)*F[y+k]*t;if(k>2)L+=q[k]*q[k]}L=Math.sqrt(L);const X=q[3]/L,Y=q[4]/L,Z=q[5]/L,W=q[6]/L;
+  M.set([1-2*(Y*Y+Z*Z),2*(X*Y-Z*W),2*(X*Z+Y*W),q[0]*4/32767,2*(X*Y+Z*W),1-2*(X*X+Z*Z),2*(Y*Z-X*W),q[1]*4/32767,2*(X*Z-Y*W),2*(Y*Z+X*W),1-2*(X*X+Y*Y),q[2]*4/32767],12*b)}}
+function skin(o,sz){const G=o.g[sz],H=sz===D.game||$('hold').value==='old'?o.old:o.now;o.p.fill(0);o.nn.fill(0);for(let i=0;i<o.n;i++){const x=o.v[3*i]+G[3*i],y=o.v[3*i+1]+G[3*i+1],w=o.v[3*i+2]+G[3*i+2];
+  for(let k=0;k<4;k++){const s=H.w[4*i+k];if(!s)continue;const m=12*H.b[4*i+k];for(let r=0;r<3;r++)o.p[3*i+r]+=s*(M[m+4*r]*x+M[m+4*r+1]*y+M[m+4*r+2]*w+M[m+4*r+3])}
+  if(o.k[i]>1)for(let r=0;r<3;r++)o.p[3*i+r]+=o.a[i]*give[(o.k[i]&2?0:3)+r]}
+ const p=o.p,n=o.nn;for(let i=0;i<o.f.length;i+=3){const a=3*o.f[i],b=3*o.f[i+1],c=3*o.f[i+2],u=[p[b]-p[a],p[b+1]-p[a+1],p[b+2]-p[a+2]],v=[p[c]-p[a],p[c+1]-p[a+1],p[c+2]-p[a+2]],h=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+  for(const q of[a,b,c])for(let r=0;r<3;r++)n[3*o.same[q/3]+r]+=h[r]}
+ for(let i=0;i<o.n;i++){const s=3*o.same[i];if(s!==3*i)for(let r=0;r<3;r++)n[3*i+r]=n[s+r]}
+ for(let i=0;i<o.n;i++){const l=Math.hypot(n[3*i],n[3*i+1],n[3*i+2])||1;for(let r=0;r<3;r++)n[3*i+r]/=l}}
+const plain=ps=>ps.forEach((o,j)=>{for(let i=0;i<o.n;i++)o.c.set(o.k[i]>1?[.86,.68,.56]:o.low?[.33,.4,.58]:[.62,.36,.36],3*i)});
+function sink(ps){let worst=0;const S=[],from=[],hit=[];ps.forEach((o,j)=>{for(let i=0;i<o.n;i++)if(o.k[i]===1){from.push(o,i);S.push(o.p[3*i],o.p[3*i+1],o.p[3*i+2],o.nn[3*i],o.nn[3*i+1],o.nn[3*i+2])}});const s=Float32Array.from(S);
+ ps.forEach((o,j)=>{const base=o.low?[.33,.4,.58]:[.62,.36,.36];for(let i=0;i<o.n;i++){let c=base;if(o.k[i]>1){c=[.86,.68,.56];const x=o.p[3*i],y=o.p[3*i+1],z=o.p[3*i+2];
+   // The average of the closest three, like check_touch.py.
+   const d=[9,9,9],at=[-1,-1,-1];for(let q=0;q<s.length;q+=6){const a=x-s[q],b=y-s[q+1],e=z-s[q+2],r=a*a+b*b+e*e;if(r<d[2]){let t=2;while(t&&r<d[t-1]){d[t]=d[t-1];at[t]=at[t-1];t--}d[t]=r;at[t]=q}}
+   let sum=0,all=0;for(let t=0;t<3;t++){const q=at[t],w=1/(d[t]+1e-6);sum+=w*(d[t]>.0081?-.09:-((x-s[q])*s[q+3]+(y-s[q+1])*s[q+4]+(z-s[q+2])*s[q+5]));all+=w}
+   const deep=sum/all;worst=Math.max(worst,deep);if(deep>.01){c=[.95,.12,.1];hit.push(...at)}}o.c.set(c,3*i)}});
+ // The hand is hidden in there, so mark the clothes above it too.
+ for(const q of hit)from[q/3].c.set([.95,.12,.1],3*from[q/3+1]);return worst}
+const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[4*c+r]+=a[4*k+r]*b[4*c+k];return o};
+function put(p,n,c,f){[p,n,c].forEach((d,i)=>{g.bindBuffer(g.ARRAY_BUFFER,B[i]);g.bufferData(g.ARRAY_BUFFER,d,g.DYNAMIC_DRAW);g.vertexAttribPointer(A[i],3,g.FLOAT,false,0,0)});g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,I);g.bufferData(g.ELEMENT_ARRAY_BUFFER,f,g.DYNAMIC_DRAW);g.drawElements(g.TRIANGLES,f.length,g.UNSIGNED_SHORT,0)}
+function draw(){const c=$('c'),r=devicePixelRatio||1,w=c.clientWidth*r|0,h=c.clientHeight*r|0;if(c.width!==w||c.height!==h){c.width=w;c.height=h}g.viewport(0,0,w,h);g.clearColor(.137,.153,.18,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
+ const a=Math.cos(yaw),b=Math.sin(yaw),e=Math.cos(pitch),d=Math.sin(pitch),R=[a,b*d,-b*e,0,e,d,b,-a*d,a*e],n=.1,f=20,t=1/Math.tan(.35),V=new Float32Array([R[0],R[1],R[2],0,R[3],R[4],R[5],0,R[6],R[7],R[8],0,0,0,0,1]);
+ const mid=1.15,mv=mul(new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,-far,1]),mul(V,new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,-mid,0,1]))),pj=new Float32Array([t*h/w,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0]);
+ g.uniformMatrix3fv(ur,false,new Float32Array(R));
+ stir();const one=+$('size').value,all=one>=N,row=all?ROWS[one-N]:[one];let deep=0;
+ for(const[i,sz]of row.entries()){
+ // Side by side, far enough away that all of them fit.
+ const at=mv.slice(),gap=play.wide?1.5:.62;if(all){at[12]+=(i-(row.length-1)/2)*gap;at[14]-=Math.max(0,1.05*gap/.62*row.length/4*h/w*t-.35)}g.uniformMatrix4fv(um,false,mul(pj,at));
+ bones(now,sz);press(sz);const ps=D.outfits[+$('wear').value].pieces.map(i=>P[i]);ps.forEach(o=>skin(o,sz));if(all)plain(ps);else deep=sink(ps);ps.forEach(o=>put(o.p,o.nn,o.c,o.f));
+ // A head, so that it is clear where she looks.
+ const m=12*D.head,p=[],nn=[],cc=[];for(const[s,o,col]of[[[.078,.115,.095],[0,.08,.02],[.86,.68,.56]],[[.014,.02,.02],[0,.06,.115],[.8,.55,.45]]])for(const v of ball.v){const q=[0,1,2].map(i=>D.headAt[i]+o[i]+s[i]*v[i]);for(let r=0;r<3;r++){p.push(M[m+4*r]*q[0]+M[m+4*r+1]*q[1]+M[m+4*r+2]*q[2]+M[m+4*r+3]);nn.push(M[m+4*r]*v[0]+M[m+4*r+1]*v[1]+M[m+4*r+2]*v[2])}cc.push(...col)}
+ put(new Float32Array(p),new Float32Array(nn),new Float32Array(cc),new Uint16Array([...ball.f,...ball.f.map(i=>i+ball.v.length)]))}
+ $('deep').textContent=all?T.from+row.map(i=>T.sizes[i]).join(zh?'、':'; '):T.deep+' '+Math.round(1000*deep)+' '+T.mm;$('clock').textContent=(now/30).toFixed(1)+' / '+((play.count-1)/30).toFixed(1)+' s'}
+function choose(){play=D.plays[+$('play').value];if(!play.data){const d=play.data=read(play.frames,Int16Array),n=play.count*D.bones*7;for(let i=n;i<d.length;i++)d[i]+=d[i%n]}if(typeof play.on==='string')play.on=read(play.on,Float32Array);now=clock=0;const n=plainly(play.name);if(D.stirs.some(s=>s.name===n)){$('stir').value=n;plan()}else if(own_stir($('stir').value)){$('stir').value='none';plan()}$('time').max=play.count-1;drawn=-1}
+function state(){$('go').textContent=going?T.stop:T.go}
+function step(t){const d=Math.min((t-last)/1000,.1);last=t;if(going){now+=30*d*+$('speed').value;clock+=30*d*+$('speed').value;const end=play.loop?play.count:play.count-1;if(now>=end)now=play.loop?now%end:0;$('time').value=now;if($('stir').value===plainly(play.name))clock=now}if(going||drawn<0){draw();drawn=1}requestAnimationFrame(step)}
+const again=()=>{drawn=-1};$('play').onchange=choose;$('wear').onchange=$('size').onchange=$('hold').onchange=again;$('go').onclick=()=>{going=!going;state()};$('time').oninput=()=>{going=false;state();clock+=+$('time').value-now;now=+$('time').value;again()};$('baby').onchange=$('stir').onchange=()=>{plan();again()};
+const look=(a)=>()=>{yaw=a;pitch=.05;again()};$('front').onclick=look(0);$('side').onclick=look(-Math.PI/2);$('back').onclick=look(Math.PI);addEventListener('resize',again);
+let drag=null;const c=$('c');c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.008;pitch=Math.max(-1.2,Math.min(1.2,pitch+(e.clientY-drag[1])*.006));drag=[e.clientX,e.clientY];again()};c.onpointerup=()=>drag=null;
+c.addEventListener('wheel',e=>{e.preventDefault();far=Math.max(.7,Math.min(6,far*Math.exp(e.deltaY*.001)));again()},{passive:false});
+// For a still picture: preview.html#hug,2.5,0.5,1,2,now,fight,1.2: motion, second, turn, clothes, belly, bending, babies, their second
+const h=location.hash.slice(1).split(',');if(h[0]){const i=D.plays.findIndex(p=>p.name===h[0]);if(i>=0)$('play').value=i}choose();if(h[6])$('stir').value=h[6];if(h[8])$('baby').value=h[8];plan();if(h.length>1){going=false;now=Math.min(30*+h[1],play.count-1);$('time').value=now;yaw=+(h[2]||0);$('wear').value=+(h[3]||0);$('size').value=+(h[4]||2);$('hold').value=h[5]||'now';clock=$('stir').value===plainly(play.name)?now:30*(h[7]||0)}
+state();requestAnimationFrame(step);
+</script></body></html>

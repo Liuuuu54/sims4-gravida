@@ -48,6 +48,23 @@ FORWARD = 0.80  # share of the stock forward push that is kept
 WIDTH = 0.030   # extra outward push at the flanks and upper abdomen, in metres
 
 
+# The stock belly is fullest right below the ribs. A pregnant one is fullest at the navel and
+# slopes gently above it, so this much moves forward (or back) at each height, in metres.
+HEIGHTS = np.arange(0.94, 1.361, 0.02)
+LOWERED = np.array([0, 20, 30, 36, 40, 41, 39, 36, 32, 25, 18, 7, -3, -12, -19, -23, -21, -17, -11, -5, -1, 0]) / 1000
+
+
+def lowered(points):
+    """Displacement that brings the fullest spot down to the navel."""
+    x, y, z = np.moveaxis(points, -1, 0)
+    # Between the groins it stays narrow, to leave the thighs alone.
+    wide = np.interp(y, (0.95, 1.05), (0.065, 0.135))
+    forward = np.interp(y, HEIGHTS, LOWERED) * np.exp(-((x / wide) ** 2)) * np.clip((z + 0.01) / 0.05, 0, 1)
+    radial = np.stack([x * 0.6, np.zeros_like(x), np.maximum(z, 0.03)], axis=-1)
+    radial /= np.linalg.norm(radial, axis=-1, keepdims=True)
+    return radial * forward[..., None]
+
+
 def outward_push(points):
     """Displacement of base body points, in metres, before scaling by WIDTH."""
     x, y, z = np.moveaxis(points, -1, 0)
@@ -158,7 +175,8 @@ def build(game, mesh, geom):
     shape, normals = load('yfBelly_Big_Shape'), load('yfBelly_Big_Normals')
     points, covered = position_map(mesh, shape.width, shape.height)
     # Maps store negated displacements: the game subtracts them.
-    extra = -bleed(outward_push(points) * covered[..., None], covered) * WIDTH
+    push = outward_push(points) * WIDTH + lowered(points)
+    extra = -bleed(push * covered[..., None], covered)
     stock = shape.full(shape.deltas) * FORWARD
     before = surface_normals(points - stock)
     after = surface_normals(points - stock - extra)

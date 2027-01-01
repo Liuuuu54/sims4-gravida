@@ -8,10 +8,10 @@ import unittest
 ROOT = os.path.join(os.path.dirname(__file__), '..')
 sys.path[:0] = [os.path.join(ROOT, 'src')]
 
-from gravida.gesture_data import FEELINGS, GESTURES, choices
+from gravida.gesture_data import FEELINGS, GESTURES, LYING, OWN, TOUCHES, choices
 from gravida.ledger import Fetus
 from gravida.sensations import (contraction, contraction_harm, contraction_mood, moon_stirs,
-                                movement, movement_chance)
+                                movement, movement_chance, ran_too_far, still_felt)
 
 HOUR = 1 / 72
 
@@ -91,6 +91,14 @@ class ContractionTests(unittest.TestCase):
         for relief in ('sleep', 'rest', 'water'):
             self.assertEqual(contraction(3, 0.9, ['exhausted', relief], HOUR, 0.0), 0)
 
+    def test_a_short_run_is_fine_and_a_long_one_wears_off(self):
+        self.assertFalse(ran_too_far(40, 0.9))
+        self.assertTrue(ran_too_far(60, 0.9))
+        self.assertFalse(ran_too_far(60, 0.5))
+        self.assertGreater(live(0.7, 0.9, ['running'])[1], 3 * live(0.7, 0.9)[1])
+        self.assertEqual(still_felt(60, ()), 30)
+        self.assertEqual(still_felt(60, ['rest']), 0)
+
     def test_pushing_on_makes_them_stronger_up_to_a_limit(self):
         for age, most in ((0.5, 2), (0.9, 3)):
             strength = 1
@@ -118,12 +126,14 @@ class GestureTests(unittest.TestCase):
 
     def test_every_feeling_works_without_packs(self):
         for feeling in FEELINGS:
-            self.assertTrue(choices(feeling, False, lambda pack: pack is None), feeling)
-        for feeling in set(FEELINGS) - {'movement'}:
-            self.assertTrue(choices(feeling, True, lambda pack: pack is None), feeling)
+            self.assertTrue(choices(feeling, 'stand', lambda pack: pack is None), feeling)
+        for feeling in list(FEELINGS) + sorted(set(OWN) - {'contraction'}):
+            self.assertTrue(choices(feeling, 'sit', lambda pack: pack is None), feeling)
 
     def test_every_gesture_is_used(self):
-        self.assertEqual({n for names in FEELINGS.values() for n in names}, set(GESTURES))
+        named = {n for names in FEELINGS.values() for n in names}
+        self.assertEqual(named | set(OWN) | {name + '_lying' for name in LYING}, set(GESTURES))
+        self.assertLessEqual(set(TOUCHES.values()), set(OWN))
 
     def test_the_clips_are_swapped(self):
         try:
@@ -142,6 +152,21 @@ class GestureTests(unittest.TestCase):
                 for i in (0, 4)]
         self.assertEqual(read, [b'@ClipController(clip=new_x, loop_count=#1)',
                                 b'@ClipController(clip=new_seated_x, loop_count=#1)'])
+
+        # On a bed the machine is for another posture.
+        texts = old + [b'sit\0', b'sit--FullBody\0', b'sit--UpperBody\0', b'Pregnancy_Buff\0', b'sitTemplate\0']
+        model, places = b'\1' * 28 + b'\0' * 4, []
+        for text in texts:
+            places.append(len(model))
+            model += text + bytes(-len(text) % 4)
+        model = struct.pack('<7I', *(at - 4 * i for i, at in enumerate(places))) + model[28:]
+        data = machine(model, 'new_x', None, lying=True)
+        read = [re.match(rb'[^\0]+', data[i + struct.unpack_from('<I', data, i)[0]:]).group() for i in (8, 12, 16, 20, 24)]
+        self.assertEqual(read, [b'bed_Relax', b'bed_Relax--FullBody', b'bed_Relax--UpperBody', b'Gravida_Lying', b'bedIKRef'])
+
+    def test_on_a_bed_only_what_works_there(self):
+        self.assertEqual(choices('hug', 'lie', lambda pack: True), ['hug_lying'])
+        self.assertEqual(choices(3, 'lie', lambda pack: True), [])
 
 
 if __name__ == '__main__':

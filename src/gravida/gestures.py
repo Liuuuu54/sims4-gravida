@@ -1,6 +1,6 @@
 """Short animations for what the mother feels. They only play when she is free.
 
-They are the game's own, played through mixers in Gravida_Tuning.package.
+They are played through mixers in Gravida_Tuning.package.
 """
 import random
 
@@ -23,10 +23,10 @@ def _has_pack(name):
 
 
 def _posture(sim):
-    """'stand' or 'sit' when nothing else is going on, or None."""
+    """'stand', 'sit' or 'lie' when nothing else is going on, or None."""
     posture = sim.posture
     name = posture.posture_type.__name__.lower()
-    kind = next((k for k in ('stand', 'sit') if name in (k, 'posture_' + k)), None)
+    kind = {'stand': 'stand', 'sit': 'sit', 'bedrelax': 'lie'}.get(name.replace('posture_', '', 1))
     if kind is None or sim.is_moving or posture.source_interaction is None:
         return None
     if any(target is not None for target in sim.posture_state.carry_targets):
@@ -51,7 +51,7 @@ def _play(sim_info, feeling):
     kind = _posture(sim) if sim is not None else None
     if kind is None:
         return None
-    names = choices(feeling, kind == 'sit', _has_pack)
+    names = choices(feeling, kind, _has_pack)
     if not names:
         return None
     name = random.choice(names)

@@ -7,7 +7,7 @@ import json
 import os
 
 DEFAULTS = {'pregnancy_loss': False, 'premature_births': True, 'overdue_births': True,
-            'wolf_form_chest': True}
+            'wolf_form_chest': True, 'belly_movement': 0.6}
 _values = None
 
 
@@ -22,6 +22,12 @@ def _path():
     return os.path.join(os.path.dirname(path), 'gravida_settings.json')
 
 
+def _fits(value, default):
+    if isinstance(default, bool) or isinstance(value, bool):
+        return type(value) is type(default)
+    return isinstance(value, (int, float)) and 0 <= value <= 1
+
+
 def load(path):
     values = dict(DEFAULTS)
     if path is None:
@@ -33,8 +39,7 @@ def load(path):
             return values
         with open(path, encoding='utf-8-sig') as handle:
             saved = json.load(handle)
-        values.update((k, v) for k, v in saved.items()
-                      if k in DEFAULTS and isinstance(v, type(DEFAULTS[k])))
+        values.update((k, v) for k, v in saved.items() if k in DEFAULTS and _fits(v, DEFAULTS[k]))
         missing = {k: v for k, v in DEFAULTS.items() if k not in saved}
         if missing:  # written by an older version
             with open(path, 'w', encoding='utf-8') as handle:

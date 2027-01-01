@@ -7,17 +7,18 @@ from unittest import mock
 ROOT = os.path.join(os.path.dirname(__file__), '..')
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 
-GAME = ('services', 'sims4', 'sims4.common', 'sims4.log', 'sims4.math', 'sims4.resources', 'terrain',
+GAME = ('alarms', 'clock', 'animation', 'animation.animation_interaction', 'animation.animation_overlay', 'animation.arb',
+        'animation.arb_element', 'services', 'sims4', 'sims4.common', 'sims4.log', 'sims4.math', 'sims4.resources', 'terrain',
         'interactions', 'interactions.aop', 'interactions.context', 'interactions.priority',
         'interactions.base', 'interactions.base.super_interaction', 'interactions.base.interaction',
         'interactions.utils', 'interactions.utils.pregnancy_interactions', 'lunar_cycle',
         'lunar_cycle.lunar_cycle_enums', 'objects', 'objects.components',
         'objects.components.types', 'sims', 'sims.occult', 'sims.occult.occult_enums',
         'sims.occult.occult_tracker', 'sims.pregnancy', 'sims.pregnancy.pregnancy_enums',
-        'sims.pregnancy.pregnancy_tracker', 'sims.sim_info_types', 'sims.sim_spawner',
+        'sims.pregnancy.pregnancy_tracker', 'sims.sim_info_mixin', 'sims.sim_info_types', 'sims.sim_spawner',
         'protocolbuffers', 'protocolbuffers.Localization_pb2', 'sickness',
-        'sickness.sickness_service')
-OURS = ('gravida.pregnancy', 'gravida.gestures', 'gravida.moods', 'gravida.marks', 'gravida.hooks')
+        'sickness.sickness_service', 'statistics', 'statistics.base_statistic')
+OURS = ('gravida.pregnancy', 'gravida.drains', 'gravida.gestures', 'gravida.overlays', 'gravida.moods', 'gravida.marks', 'gravida.hooks')
 with mock.patch.dict(sys.modules, {name: mock.MagicMock() for name in GAME}):
     from gravida import pregnancy
 for name in OURS:
@@ -87,6 +88,8 @@ class PregnancyTests(unittest.TestCase):
                 mock.patch.object(Ledger, 'is_outdated', return_value=False), \
                 mock.patch.object(pregnancy.moods, 'show', show), \
                 mock.patch.object(pregnancy.gestures, 'play') as play, \
+                mock.patch.object(pregnancy.overlays, 'play'), \
+                mock.patch.object(pregnancy, 'drains', settle=lambda _, amounts: amounts), \
                 mock.patch.object(pregnancy.moods, 'feel') as feel:
             pregnancy.update_care(mother)
             for _ in range(100):
@@ -198,7 +201,11 @@ class PregnancyTests(unittest.TestCase):
 
     def test_babies_are_felt_but_not_while_she_sleeps(self):
         self.live(Mother(0.5, baby(0.5)), ['rest'], luck=0.0, until=52)
-        self.assertEqual((set(self.felt), set(self.gestures)), ({'kicks'}, {'movement'}))
+        self.assertEqual(set(self.felt), {'kicks'})
+        self.assertLessEqual(set(self.gestures), {'startle', 'touch_l', 'touch_r', 'hug', 'soothe'})
+        self.assertTrue(self.gestures)
+        self.live(Mother(0.5, baby(0.5, -0.05)), ['rest'], luck=0.0, until=52)
+        self.assertEqual((set(self.felt), set(self.gestures)), ({'kicks_weak'}, {'soothe'}))
         self.live(Mother(0.5, baby(0.5)), ['sleep'], luck=0.0, until=52)
         self.assertEqual(self.felt + self.gestures, [])
 
@@ -216,6 +223,26 @@ class PregnancyTests(unittest.TestCase):
             self.assertEqual(pregnancy.dairy_meals(mother), 2)
         with mock.patch.object(pregnancy, 'now', return_value=35):
             self.assertEqual(pregnancy.dairy_meals(mother), 0)
+
+
+class BellyTests(unittest.TestCase):
+    def test_a_new_stage_never_makes_it_jump(self):
+        mother = Mother(0.4, Fetus(1, 0, 1, False, age=0.4, natural=1.0))
+        mother.pregnancy_progress = 0.0
+        mother.pregnancy_tracker.gravida_born = 0
+        sim = mock.MagicMock(sim_info=mother)
+        with mock.patch.object(pregnancy, 'get_ledger', lambda _: mother.ledger):
+            pregnancy.update_belly(mother)
+            ours = mother.pregnancy_progress
+            for value in (0.0, 0.33, 1.0, None):
+                pregnancy._game_sets_belly(sim, value)
+                self.assertEqual(mother.pregnancy_progress, ours)
+            mother.pregnancy_tracker.gravida_born = 1  # the birth hides it
+            pregnancy._game_sets_belly(sim, 0.0)
+            self.assertEqual(mother.pregnancy_progress, 0.0)
+        with mock.patch.object(pregnancy, 'get_ledger', lambda _: None):
+            pregnancy._game_sets_belly(sim, 0.7)
+            self.assertEqual(mother.pregnancy_progress, 0.7)
 
 
 if __name__ == '__main__':

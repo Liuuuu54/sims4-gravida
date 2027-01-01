@@ -13,14 +13,15 @@ from sims.sim_info_base_wrapper import SimInfoBaseWrapper
 from sims.sim_info_types import Age
 from zone import Zone
 
-from gravida import moods, settings
+from gravida import drains, moods, settings, womb
 from gravida.body import (CHEST, HIPS, WOLF_CHEST, WOLF_GROWTH, WOLF_LARGE, WOLF_SMALL,
                           next_amounts, noticed, with_wolf_chest,
                           without_wolf_chest)
 from gravida.hooks import replace, run_after
 from gravida.marks import outgrow
 from gravida.milk import is_nursing
-from gravida.pregnancy import dairy_meals, gestational_age, update_belly, update_care
+from gravida.pregnancy import (dairy_meals, gestational_age, get_ledger, update_belly,
+                               update_care)
 
 logger = sims4.log.Logger('Gravida')
 OURS = (CHEST, HIPS, WOLF_CHEST, WOLF_GROWTH)
@@ -33,6 +34,8 @@ class _Owner:
 
 _owner = _Owner()
 _alarm = None
+EASE = 0.4  # real seconds between two small steps of the belly
+_easing = {}  # {sim id: the alarm that takes them}
 _dairy = {}  # Sim id: dairy meals counted last time
 
 
@@ -42,14 +45,14 @@ def _read(sim_info):
     return data
 
 
-def get_amounts(sim_info):
-    return {m.key: round(m.amount, 2) for m in _read(sim_info).body_modifiers if m.key in OURS}
+def get_amounts(sim_info, sliders=OURS):
+    return {m.key: round(m.amount, 2) for m in _read(sim_info).body_modifiers if m.key in sliders}
 
 
-def set_amounts(sim_info, amounts):
-    """Replace our sliders and leave the Sim's own ones alone."""
+def set_amounts(sim_info, amounts, sliders=OURS):
+    """Replace these sliders and leave all others alone."""
     data = _read(sim_info)
-    kept = [m for m in data.body_modifiers if m.key not in OURS]
+    kept = [m for m in data.body_modifiers if m.key not in sliders]
     ours = PersistenceBlobs_pb2.BlobSimFacialCustomizationData()
     for key, amount in amounts.items():
         if amount > 0:
@@ -102,6 +105,7 @@ def _switch_form(original, tracker, occult_type):
         amounts = _for_form(sim_info, amounts)
         if amounts != get_amounts(sim_info):
             set_amounts(sim_info, amounts)
+        update_motion(sim_info, at_once=True)
     except Exception:
         logger.exception('Could not carry the body over')
 
@@ -130,6 +134,50 @@ def update(sim_info, hour):
     return True
 
 
+def _belly_goal(sim_info):
+    """The sliders for where the babies lie."""
+    ledger, amounts = get_ledger(sim_info), {}
+    # Once the first baby is out, the birth animation hides the belly.
+    if ledger is not None and not sim_info.pregnancy_tracker.gravida_born:
+        womb.make_room(ledger.living)
+        amounts = womb.sliders(ledger.living, gestational_age(sim_info), ledger.tight,
+                               settings.get('belly_movement'), sim_info.is_female, ledger.belly())
+    return amounts
+
+
+def update_motion(sim_info, at_once=False):
+    """Shape the belly by where the babies lie. Returns True when it changed.
+
+    Where the player can see it, it takes many small steps; the rest follow by themselves."""
+    now, goal = get_amounts(sim_info, womb.SLIDERS), _belly_goal(sim_info)
+    if now == goal:
+        _stop_easing(sim_info)
+        return False
+    # With the babies out there is nothing left to show, and the birth hides the change.
+    at_once = at_once or not goal or not sim_info.is_instanced()
+    set_amounts(sim_info, goal if at_once else womb.ease(now, goal), womb.SLIDERS)
+    if at_once:
+        _stop_easing(sim_info)
+    elif sim_info.sim_id not in _easing:
+        _easing[sim_info.sim_id] = alarms.add_alarm_real_time(
+            _owner, clock.interval_in_real_seconds(EASE), lambda _: _ease_on(sim_info), repeating=True)
+    return True
+
+
+def _ease_on(sim_info):
+    try:
+        update_motion(sim_info)
+    except Exception:
+        _stop_easing(sim_info)
+        logger.exception('Could not move the belly')
+
+
+def _stop_easing(sim_info):
+    alarm = _easing.pop(sim_info.sim_id, None)
+    if alarm is not None:
+        alarm.cancel()
+
+
 def _update_all(_=None):
     global last_result
     hour = int(services.time_service().sim_now.absolute_hours())
@@ -138,7 +186,8 @@ def _update_all(_=None):
         try:
             update_care(sim.sim_info)
             outgrow(sim.sim_info)
-            changed += update(sim.sim_info, hour) | update_belly(sim.sim_info)
+            changed += (update(sim.sim_info, hour) | update_belly(sim.sim_info)
+                        | update_motion(sim.sim_info))
         except Exception as error:
             failures.append(repr(error))
             logger.exception('Could not update a body')
@@ -148,17 +197,21 @@ def _update_all(_=None):
 
 def _start(_zone):
     global _alarm
+    drains.forget_all()
     settings.get('premature_births')  # writes the settings file on the first run
     if _alarm is not None:
         _alarm.cancel()
+    while _easing:  # they belong to the household played before
+        _easing.popitem()[1].cancel()
     _alarm = alarms.add_alarm(_owner, clock.interval_in_sim_hours(1), _update_all, repeating=True)
     _update_all()
 
 
 def _forget_inherited(sim_info):
     """Babies take after their mother's body, but not after her pregnancy."""
-    if get_amounts(sim_info):
-        set_amounts(sim_info, {})
+    for sliders in (OURS, womb.SLIDERS):
+        if get_amounts(sim_info, sliders):
+            set_amounts(sim_info, {}, sliders)
 
 
 replace(OccultTracker, '_switch_to_occult_type_internal', _switch_form)

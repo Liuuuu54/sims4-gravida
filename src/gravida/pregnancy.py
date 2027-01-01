@@ -18,25 +18,29 @@ from sims.occult.occult_tracker import OccultTracker
 from sims.pregnancy import pregnancy_client_mixin
 from sims.pregnancy.pregnancy_enums import PregnancyOrigin
 from sims.pregnancy.pregnancy_tracker import PregnancyTracker
+from sims.sim_info_mixin import HasSimInfoBasicMixin
 from sims.sim_info_types import Age, Gender
 from sims.sim_spawner import SimSpawner
 from sims4.math import MAX_UINT32
 from sims4.resources import Types
 from terrain import get_water_depth
 
-from gravida import gestures, moods, needs, settings, surroundings
+from gravida import (drains, gestures, moods, needs, overlays, position, settings, surroundings,
+                     womb)
 from gravida.birth import (early_labor_chance, holds_labor, is_stillborn, loss_chance,
                            nears_early_labor, nears_loss, outcome)
 from gravida.bloodlines import GREATER_WOLF
 from gravida.care import change, conditions, felt, kinds_of_food
 from gravida.care_data import DAIRY_HOURS, MEAL_HOURS
+from gravida.gesture_data import reaction
 from gravida.hooks import replace, run_after
 from gravida.ledger import MAX_BELLY, Ledger
 from gravida.marks import birth_trait, dormant_type
 from gravida.milk import is_nursing
 from gravida.natures import CRAVING_HOURS, DORMANT_MOTHER, HELP_COST, live_hour
 from gravida.sensations import (contraction, contraction_harm, contraction_mood, haunts,
-                                moon_stirs, movement, movement_chance, strain)
+                                moon_stirs, movement, movement_chance, ran_too_far, still_felt,
+                                strain)
 
 logger = sims4.log.Logger('Gravida')
 LABOR_BEGINS, LABOR = 0.97, 0.975  # of the game's pregnancy
@@ -249,6 +253,7 @@ def _apply_inherited_loots(original, interaction, sim_infos, tracker):
 
 
 def _forget(tracker):
+    drains.clear(tracker._sim_info)
     tracker.gravida_ledger = None
     tracker.gravida_born = {}
 
@@ -358,6 +363,9 @@ def care_conditions(sim_info):
     found = conditions(buffs, _recent_foods(sim_info), _places(sim_info))
     if surroundings.crystals(sim_info):
         found.add('crystals')
+    ledger = getattr(sim_info.pregnancy_tracker, 'gravida_ledger', None)
+    if ledger is not None and ran_too_far(ledger.ran, ledger.oldest_age):
+        found.add('running')
     return found | surroundings.feelings(sim_info)
 
 
@@ -365,10 +373,16 @@ def occult_names(fetus):
     return [kind.name for kind in OccultType if (fetus.occult or 0) & kind]
 
 
+def in_labor(sim_info, ledger):
+    """Labor that came early, or in its time."""
+    return ledger.in_labor or gestational_age(sim_info) >= LABOR_BEGINS
+
+
 def update_care(sim_info):
     """Let the time since the last call change the babies. Call it hourly."""
     ledger = get_ledger(sim_info)
     if ledger is None:
+        drains.clear(sim_info)
         moods.show(sim_info)
         return
     age = gestational_age(sim_info)
@@ -379,13 +393,20 @@ def update_care(sim_info):
     if time_passed:
         _care_and_loss(sim_info, ledger, found, age - before)
         if not sim_info.is_pregnant:
+            drains.clear(sim_info)
             moods.show(sim_info)
             return
         if not risk_early_labor(sim_info, early_labor_chance(ledger, age - before)):
             _hold_labor(sim_info, ledger, age, age - before)
             _sensations(sim_info, ledger, found, age, age - before)
-    in_labor = ledger.in_labor or gestational_age(sim_info) >= LABOR_BEGINS
-    if in_labor:
+        ledger.ran = still_felt(ledger.ran, found)
+    laboring = in_labor(sim_info, ledger)
+    for fetus in ledger.living:
+        womb.place(fetus)
+    if time_passed:
+        position.an_hour_later(ledger.living)
+    drains.update(sim_info, ledger, laboring)
+    if laboring:
         moods.show(sim_info)
         return
     names = _moods(ledger, found)
@@ -416,7 +437,8 @@ def _natures(sim_info, ledger, found, time_passed):
             surroundings.calm(sim_info)
         if effects.flickers:
             surroundings.flicker(sim_info)
-        for need, amount in effects.needs.items():
+        drains.an_hour(sim_info, ledger)
+        for need, amount in drains.settle(sim_info, effects.needs).items():
             needs.change(sim_info, need, amount)
         if effects.rages:
             moods.feel(sim_info, 'werewolf_rage', 'temper')
@@ -488,7 +510,12 @@ def _feel_movement(sim_info, ledger, step):
         moon = is_night and any(moon_stirs(occult_names(f), phase) for f in moving)
         moods.feel(sim_info, name, 'chill' if any(haunts(f, hour) for f in moving) else
                    'moon' if moon else 'quiet night' if is_night else 'movement')
-        gestures.play(sim_info, 'movement')
+        stir = womb.stir(moving, occult=occult_names(moving[0]))
+        overlays.play(sim_info, stir, moving)
+        drains.kicked(sim_info, moving)
+        drains.update(sim_info, ledger)
+        # A baby that barely moves worries her: she tries to coax it.
+        gestures.play(sim_info, 'soothe' if name == 'kicks_weak' else reaction(stir))
 
 
 def _shows_early_labor(ledger):
@@ -505,6 +532,9 @@ def _moods(ledger, found):
         names['near_labor'] = 'near_labor'
     elif ledger.overdue:
         names['overdue'] = 'overdue'
+    pressing = position.mood(ledger.living)
+    if pressing is not None:
+        names[pressing] = pressing
     tight = contraction_mood(ledger.tight)
     if tight is not None:
         names[tight] = strain(found) or 'tight'
@@ -540,12 +570,25 @@ def update_belly(sim_info):
     # Once the first baby is out, the birth animation hides the belly.
     if ledger is None or sim_info.pregnancy_tracker.gravida_born:
         return False
-    belly = ledger.belly()
+    belly = womb.shown(ledger.belly(), len(ledger.living))
     if abs((sim_info.pregnancy_progress or 0.0) - belly) < 0.005:
         return False
     sim_info.pregnancy_progress = belly
     return True
 
+
+def _game_sets_belly(sim, value):
+    """The game sets a new belly whenever a stage begins, which made it jump. Ours stays."""
+    try:
+        ledger = get_ledger(sim.sim_info)
+        if ledger is not None and not sim.sim_info.pregnancy_tracker.gravida_born:
+            value = womb.shown(ledger.belly(), len(ledger.living))
+    except Exception:
+        logger.exception('Could not keep the belly')
+    sim.sim_info.pregnancy_progress = value
+
+
+HasSimInfoBasicMixin.pregnancy_progress = HasSimInfoBasicMixin.pregnancy_progress.setter(_game_sets_belly)
 
 # The game stops bellies at 1.0, but draws larger ones correctly.
 pregnancy_client_mixin.clamp = lambda low, value, high: min(max(value, low), MAX_BELLY)

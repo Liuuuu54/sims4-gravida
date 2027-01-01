@@ -191,6 +191,12 @@ class GameSyncTests(unittest.TestCase):
         del older[0]['haunted']
         self.assertFalse(Ledger.from_data(older).fetuses[0].haunted)
 
+    def test_the_pace_is_saved(self):
+        for hurries in (False, True):
+            ledger = Ledger([Fetus(1, 0, 1, False), Fetus(1, 0, 2, False)])
+            ledger.hurries = hurries
+            self.assertIs(Ledger.from_numbers(ledger.to_numbers()).hurries, hurries)
+
     def test_numbers_survive_saving(self):
         ledger = Ledger()
         ledger.sync_first([(2 ** 32 - 1, True)], 2 ** 63 + 5, 12.25)

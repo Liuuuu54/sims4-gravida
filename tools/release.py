@@ -5,7 +5,8 @@ import sys
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BUILT = ('Gravida.ts4script', 'Gravida_Tuning.package', 'Gravida_Body.package')
+BUILT = ('Gravida.ts4script', 'Gravida_Tuning.package', 'Gravida_Body.package',
+         'Gravida_Motion.package')
 OPTIONAL = ('Gravida_WolfMesh.package',)
 DOCUMENTS = ('README.md', 'README.zh-TW.md', 'CHANGELOG.md', 'LICENSE')
 

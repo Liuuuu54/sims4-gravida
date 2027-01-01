@@ -7,11 +7,12 @@ import unittest
 ROOT = os.path.join(os.path.dirname(__file__), '..')
 sys.path[:0] = [os.path.join(ROOT, 'src'), os.path.join(ROOT, 'tools', 'tuning')]
 
-from gravida import settings
+from gravida import position, settings
 from gravida.birth import (early_labor_chance, holds_labor, is_stillborn, loss_chance,
                            nears_early_labor, nears_loss, outcome, woohoo_labor_chance)
 from gravida.care_data import OCCULTS, RATES
 from gravida.bloodlines import OURS  # noqa: E402
+from gravida.gesture_data import PACES, TOUCHES
 from gravida.ids import fnv32, fnv64, text_key
 from gravida.ledger import Fetus, Ledger
 from texts import REASONS, TEXTS
@@ -149,11 +150,12 @@ class TextTests(unittest.TestCase):
             side + kind.lower() for side in ('dormant_', 'awaken_') for kind in OURS)
         moods = {n for n in TEXTS if not n.startswith('from_')}
         self.assertEqual(moods, {n + end for n in names for end in ('', '_text')}
-                         | {'awaken_yes', 'awaken_no'})
+                         | {'awaken_yes', 'awaken_no', 'belly'}
+                         | {'touch_' + name for name in list(TOUCHES) + list(PACES)})
         kinds = set(RATES).union(*OCCULTS.values())
-        self.assertEqual(set(REASONS), kinds | {
+        self.assertEqual(set(REASONS), kinds | set(position.MOODS) | {
             'grief', 'chest', 'hips', 'near_loss', 'near_labor', 'overdue', 'dairy', 'nursing',
-            'tight', 'movement', 'quiet night', 'moon',
+            'tight', 'running', 'movement', 'touch', 'quiet night', 'moon',
              'no plasma', 'no meat', 'temper', 'vampire_gift', 'vampire_toll',
              'werewolf_gift', 'no crystals', 'alien_gift', 'alien_toll',
                              'no emotions', 'fairy_gift', 'fairy_toll', 'no splash',

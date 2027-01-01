@@ -35,13 +35,14 @@ def _clamp(value, low, high):
 class Fetus:
     FIELDS = ('father_id', 'conceived_at', 'seed', 'is_male', 'occult', 'origin',
               'age', 'growth', 'condition', 'resilience', 'twin_group', 'extra',
-              'sex_settled', 'game_seed', 'traits', 'natural', 'stopped', 'lost', 'haunted')
+              'sex_settled', 'game_seed', 'traits', 'natural', 'stopped', 'lost', 'haunted',
+              'place', 'back', 'rests')
 
     def __init__(self, father_id, conceived_at, seed, is_male, occult=None, origin=None,
                  age=0.0, growth=1.0, size=None, resilience=None, twin_group=None,
                  extra=False, sex_settled=False, game_seed=None,
                  traits=None, natural=None, stopped=False, condition=None, lost=False,
-                 haunted=False):
+                 haunted=False, place=None, back=None, rests=0):
         # Everything innate comes from the seed, so twins sharing it are alike.
         rng = random.Random(seed)
         innate = 1 + rng.uniform(-NATURAL_SPREAD, NATURAL_SPREAD) + (BOY_BONUS if is_male else 0)
@@ -67,6 +68,10 @@ class Fetus:
         self.stopped = stopped  # labor began early, so it grows no further
         self.lost = lost  # kept as a record, so the game's own babies still match
         self.haunted = haunted  # a parent was a ghost when it was conceived
+        # Where it lies, see womb.py, and how far towards her back, 0 to 1.
+        self.place = None if place is None else tuple(place)
+        self.back = round(random.Random(seed + 3).uniform(0, 0.9), 2) if back is None else back
+        self.rests = rests  # hours it stays where a nudge put it
         self.warned = False  # not saved: the mother is warned again after loading
 
     def care(self, amount):
@@ -98,6 +103,10 @@ class Ledger:
         self.temper = 0.0  # of a werewolf baby, up to 100; not saved either
         self.gloom = 0.0  # soaked up by a fairy baby, the same
         self.magic = 0.0  # held by a spellcaster baby, the same
+        self.hurries = False  # the player lets her run
+        self.ran = 0.0  # metres she still feels; not saved
+        self.pressed_for = 0  # hours a baby has been pressing on something; not saved
+        self.comforted = None  # the hour she last got something out of touching her belly; not saved
 
     @property
     def living(self):
@@ -222,14 +231,19 @@ class Ledger:
         return min(parts[0] + EXTRA_FETUS * sum(parts[1:3]), MAX_BELLY)
 
     def to_data(self):
-        return [{name: getattr(f, name) for name in Fetus.FIELDS} for f in self.fetuses]
+        data = [{name: getattr(f, name) for name in Fetus.FIELDS} for f in self.fetuses]
+        if self.hurries and data:
+            data[0]['hurries'] = True  # older versions skip what they do not know
+        return data
 
     @classmethod
     def from_data(cls, data):
         # Ignore unknown fields so newer saves still load in older versions.
-        return cls(Fetus(**{k: v for k, v in item.items()
-                             if k in Fetus.FIELDS or k == 'size'})
-                   for item in data)
+        ledger = cls(Fetus(**{k: v for k, v in item.items()
+                              if k in Fetus.FIELDS or k == 'size'})
+                     for item in data)
+        ledger.hurries = any(item.get('hurries') is True for item in data)
+        return ledger
 
     def to_numbers(self):
         """Pack for the save file, which only has room for a list of numbers."""

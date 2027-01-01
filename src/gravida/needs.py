@@ -4,6 +4,7 @@ from sims4.resources import Types
 
 NEEDS = {
     'energy': 16654, 'fun': 16655, 'hunger': 16656, 'social': 16658, 'hygiene': 16657, 'luck': 424777,
+    'bladder': 16652,
     'thirst': 'commodity_Motive_Visible_Vampire_Thirst',
     'fury': 'commodity_Motive_Werewolf_Fury',
     'appetite': 'commodity_Motive_FairyOccult_EmotionalAppetite',
@@ -12,6 +13,7 @@ NEEDS = {
 }
 # Vampires do not get tired, they run out of power. Players can turn luck off.
 INSTEAD = {'energy': 'vampire energy', 'luck': 'fun'}
+TRIMESTERS = (12561, 97309, 12562, 97310, 12563, 97311)  # the game's buffs, for women and men
 MARGIN = 0.25  # of the range: only the game itself can starve her
 # Just past where the game calls it good or bad luck, and well before too much magic.
 MARGINS = {'luck': 0.2, 'charge': 0.5}
@@ -36,6 +38,12 @@ def _stat(sim_info, need):
         return None
     tuning = _tuning(need)
     return sim_info.get_statistic(tuning, add=False) if tuning is not None else None
+
+
+def find(sim_info, need):
+    """The statistic of a need she has, or None. Some are there but locked, like a vampire's hunger."""
+    stat = _stat(sim_info, need)
+    return None if stat is None or sim_info.is_locked(stat) else stat
 
 
 def change(sim_info, need, amount):

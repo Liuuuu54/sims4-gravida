@@ -14,8 +14,10 @@ MOVES, LATE_MOVES = 5.0, 10.0
 TIGHTENS, LATE_TIGHTENS = 1.0, 4.0
 # How often they come while she does one of these.
 STRAINED, LATE_STRAINED = 12.0, 30.0
-STRAINS = ('exhausted', 'strenuous exercise', 'dehydrated', 'heat')
+STRAINS = ('exhausted', 'strenuous exercise', 'running', 'dehydrated', 'heat')
 RELIEFS = ('sleep', 'rest', 'water')
+# How many metres she can run before it strains her. Half of them are forgotten every hour.
+FAR, LATE_FAR = 100, 50
 MOST, LATE_MOST = 2, 3  # how strong contractions get
 PUSHING_ON = -0.10  # harm for a whole pregnancy of the strongest ones
 DOING_WELL, DOING_BADLY = 0.04, -0.04
@@ -66,6 +68,15 @@ def movement(moving):
 
 def strain(found):
     return next((kind for kind in STRAINS if kind in found), None)
+
+
+def ran_too_far(metres, age):
+    return metres >= (LATE_FAR if age >= LATE else FAR)
+
+
+def still_felt(metres, found):
+    """What an hour leaves of the metres she ran. Rest ends it."""
+    return 0.0 if any(kind in found for kind in RELIEFS) else metres / 2
 
 
 def contraction(strength, age, found, step, roll):
